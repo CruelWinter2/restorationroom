@@ -1,0 +1,11 @@
+# The page and its scripts are checked with the server on every visit, so a new version shows at
+# once. Pictures and music are kept by the browser for a week.
+DirectoryIndex index.html
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(jpg|mp3)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+</IfModule>

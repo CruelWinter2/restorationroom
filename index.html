@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Restoration Room</title>
+<meta name="description" content="Restoration Room is a colour mixing game set in a museum gallery. A painting appears, one of its colours is circled, and you throw pigments onto a canvas and stir them with a finger to match it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: one phone-width column. A gilt frame holds the stage; the sample, palette and actions sit on the bench below it. */
+  color-scheme: dark;
+  --ground: #16332F;
+  --panel: #1E423C;
+  --ink: #F3EFE4;
+  --ink-dim: #C9D6CF;
+  --gold: #D8B25A;
+  --gold-ink: #2A210B;
+  --line: #5E7F78;
+  /* The gallery wall: a warm wash of light from above and a very faint diamond lattice, like damask wallpaper. */
+  --wall: radial-gradient(ellipse 90% 55% at 50% 0%, rgba(216, 178, 90, 0.10), transparent 70%),
+    repeating-linear-gradient(45deg, rgba(243, 239, 228, 0.022) 0 1px, transparent 1px 26px),
+    repeating-linear-gradient(-45deg, rgba(243, 239, 228, 0.022) 0 1px, transparent 1px 26px);
+  --gilt: linear-gradient(180deg, #EBCB7C, #D2A84C 60%, #C49A40);
+  --gilt-line: rgba(216, 178, 90, 0.55);
+  --linen: #EDE6D6; --ivory: #E6D9B8;
+  --wood: #8A5A2B;
+  --display: 'Playfair Display', 'Iowan Old Style', Georgia, serif;
+  --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overscroll-behavior: none; }
+body {
+  background: var(--wall), var(--ground);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+h1, h2, p { margin: 0; }
+h1, h2 { font-family: var(--display); font-weight: 700; text-wrap: balance; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+img { max-width: 100%; display: block; }
+#app { height: 100%; }
+.screen { height: 100%; }
+.screen[hidden] { display: none; }
+
+.defs { position: absolute; width: 0; height: 0; }
+.flourish { display: block; width: 200px; max-width: 70%; height: 14px; margin: 2px auto; flex: none; }
+/* Gilt edge: a gold border with a second hairline just inside it, like the edge of an invitation card. */
+.play-card, .result, .page { border-color: var(--gilt-line) !important; box-shadow: inset 0 0 0 4px var(--panel), inset 0 0 0 5px rgba(216, 178, 90, 0.26), 0 10px 26px rgba(0, 0, 0, 0.22); }
+.eyebrow {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold);
+}
+.btn {
+  min-height: 48px; padding: 0 18px; border-radius: 999px;
+  border: 1.5px solid var(--gold); background: transparent; color: var(--gold);
+  font-weight: 600; font-size: 15px;
+}
+.btn.primary { background: var(--gilt); border-color: #C49A40; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 0 rgba(122, 90, 23, 0.35), 0 4px 10px rgba(0, 0, 0, 0.25); color: var(--gold-ink); font-family: var(--display); font-weight: 700; font-size: 17px; }
+.btn:disabled { opacity: 0.4; }
+.link[hidden] { display: none; }
+.link { background: none; border: 0; padding: 6px 2px; color: var(--gold); font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Gallery (home) ---------- */
+/* Start screen: three drops land on a framed canvas, swirl together into one colour, and the title rises. It is one
+   big button and stays until it is tapped, which is also the touch browsers need before they allow the music. */
+.launch {
+  position: fixed; inset: 0; z-index: 20; background: var(--wall), var(--ground); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; width: 100%; margin: 0; border: 0; padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); color: var(--ink);
+  transition: opacity 450ms ease, visibility 0s 450ms;
+}
+.launch[hidden] { display: none; }
+.launch:focus-visible { outline: none; }   /* the whole screen is the button */
+.launch.out { opacity: 0; visibility: hidden; pointer-events: none; }
+.launch-frame {
+  padding: 10px; border-radius: 3px; margin-bottom: 20px;
+  background: linear-gradient(135deg, #E2C272, #B98F36 42%, #8E6A22 60%, #D8B25A);
+  box-shadow: 0 0 0 1px #7A5A17, 0 16px 34px rgba(0, 0, 0, 0.45);
+  animation: launch-frame 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.launch-linen { display: block; position: relative; width: 168px; height: 132px; background: var(--linen); box-shadow: inset 0 0 0 1px #7A5A17; overflow: hidden; }
+.launch-swirl { position: absolute; inset: 0; animation: launch-swirl 1000ms 1150ms cubic-bezier(0.5, 0, 0.3, 1) both; }
+.drop, .launch-pool {
+  position: absolute; left: 50%; top: 50%; border-radius: 50% 46% 54% 48%;
+  box-shadow: inset 3px 4px 5px rgba(255, 255, 255, 0.35), inset -3px -5px 7px rgba(0, 0, 0, 0.18), 2px 4px 5px rgba(60, 40, 10, 0.3);
+}
+.drop { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+.d1 { background: #2B4FB8; animation: launch-d1 2150ms cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+.d2 { background: #F2D83B; animation: launch-d2 2150ms 140ms cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+.d3 { background: #F7F4EA; animation: launch-d3 2150ms 280ms cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+/* #8CAE81 is what one drop of Cobalt, two of Lemon and one of White make in the game's own mixing. */
+.launch-pool { width: 78px; height: 74px; margin: -37px 0 0 -39px; background: #8CAE81; animation: launch-pool 800ms 1650ms cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+.launch-flourish { margin-bottom: 8px; animation: launch-rise 600ms 1800ms ease both; }
+.launch-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); animation: launch-rise 600ms 1900ms ease both; }
+.launch-title { font-family: var(--display); font-weight: 700; font-size: clamp(34px, 9vw, 48px); line-height: 1.05; color: var(--ink); text-align: center; animation: launch-rise 700ms 2000ms ease both; }
+.launch-tap { margin-top: 30px; font-family: var(--display); font-style: italic; font-weight: 500; font-size: 18px; color: var(--gold); animation: launch-rise 600ms 2500ms ease both, launch-tap 2s 3100ms ease-in-out infinite; }
+@keyframes launch-tap { 50% { opacity: 0.4; } }
+@keyframes launch-frame { from { opacity: 0; transform: scale(0.92); } }
+@keyframes launch-d1 { 0% { translate: -110px 120px; scale: 0.5; opacity: 0; } 6% { opacity: 1; } 26% { translate: -30px -12px; scale: 1.18 0.9; } 32% { scale: 1; } 55% { translate: -30px -12px; scale: 1; opacity: 1; } 100% { translate: -4px -2px; scale: 1.25; opacity: 0.9; } }
+@keyframes launch-d2 { 0% { translate: 120px 120px; scale: 0.5; opacity: 0; } 6% { opacity: 1; } 26% { translate: 28px -18px; scale: 1.18 0.9; } 32% { scale: 1; } 55% { translate: 28px -18px; scale: 1; opacity: 1; } 100% { translate: 4px -2px; scale: 1.25; opacity: 0.9; } }
+@keyframes launch-d3 { 0% { translate: 0 140px; scale: 0.5; opacity: 0; } 6% { opacity: 1; } 26% { translate: 2px 26px; scale: 1.18 0.9; } 32% { scale: 1; } 55% { translate: 2px 26px; scale: 1; opacity: 1; } 100% { translate: 0 4px; scale: 1.25; opacity: 0.9; } }
+@keyframes launch-swirl { from { rotate: 0deg; filter: blur(0); } to { rotate: 400deg; filter: blur(5px); } }
+@keyframes launch-pool { from { opacity: 0; scale: 0.7; rotate: -60deg; } to { opacity: 1; scale: 1; rotate: 0deg; } }
+@keyframes launch-rise { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) {
+  .launch, .launch * { animation: none !important; transition: none; }
+  .launch-swirl { display: none; }
+  .meter i { transition: none; }
+}
+
+#home { overflow-y: auto; }
+.home-inner { max-width: 980px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 26px; }
+.intro { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+.intro h1 { font-size: clamp(38px, 9vw, 56px); line-height: 1.02; letter-spacing: -0.01em; outline: none; }
+.intro p.lede { color: var(--ink-dim); font-size: clamp(13px, 4vw, 16px); white-space: nowrap; }
+.welcome { font-family: var(--display); font-style: italic; font-weight: 500; font-size: 18px; color: var(--gold); margin-top: 6px; }
+.menu { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 440px; margin: 0 auto; }
+.play-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.label { font-family: var(--body); font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
+.modes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.mode {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 6px 4px; min-width: 0;
+  border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 15px; line-height: 1;
+}
+.mode b { font-weight: 600; }
+.mode span { font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+/* Each difficulty has its own tone on a scale from yellow to deep gold. A button is outlined in its tone and fills with it when chosen. */
+.mode[data-mode="easy"]   { --tone: #F2DC6B; --hi: #FBEE9E; --lo: #E3C846; }
+.mode[data-mode="normal"] { --tone: #E3BE55; --hi: #F0D47E; --lo: #CFA63C; }
+.mode[data-mode="hard"]   { --tone: #C8962E; --hi: #DEB251; --lo: #AC7B1C; }
+.mode[data-mode="artist"] { --tone: #A8741F; --hi: #C28E39; --lo: #8B5C12; }
+.mode { background: color-mix(in srgb, var(--tone) 9%, transparent); border: 1.5px solid color-mix(in srgb, var(--tone) 75%, transparent); color: var(--tone); }
+.mode span { color: var(--tone); opacity: 0.85; }
+.mode[aria-checked="true"] { background: linear-gradient(180deg, var(--hi), var(--tone) 60%, var(--lo)); border-color: var(--lo); color: var(--gold-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 3px 8px rgba(0, 0, 0, 0.25); }
+.mode[aria-checked="true"] span { color: var(--gold-ink); opacity: 1; }
+.mode-help { font-size: 14px; color: var(--ink); }
+.progress { display: flex; flex-direction: column; gap: 6px; }
+.meter { height: 6px; border-radius: 3px; background: rgba(243, 239, 228, 0.14); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--gilt); border-radius: 3px; transition: width 400ms ease; }
+.tally { color: var(--ink-dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+.play-card .btn { width: 100%; margin-top: 2px; }
+/* Under the play card: the scrapbook as a showcase card with the latest mixes on it, and a quiet link to the rules. */
+.gilded { background: var(--panel); border: 1px solid var(--gilt-line); border-radius: 16px; box-shadow: inset 0 0 0 4px var(--panel), inset 0 0 0 5px rgba(216, 178, 90, 0.26), 0 10px 26px rgba(0, 0, 0, 0.22); }
+.medal { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--gold); border: 1px solid var(--gilt-line); box-shadow: inset 0 0 0 3px var(--panel), inset 0 0 0 4px rgba(216, 178, 90, 0.3); }
+.show { padding: 16px; display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: left; color: var(--ink); }
+.show-top { display: flex; align-items: center; gap: 14px; }
+.show-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.show-title { font-family: var(--display); font-weight: 600; font-size: 18px; line-height: 1.2; }
+.show-note { font-size: 13px; color: var(--ink-dim); }
+.chev { width: 8px; height: 8px; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: rotate(-45deg); flex: none; margin-right: 4px; }
+.dots { display: flex; gap: 8px; align-items: center; }
+.dots i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
+.dots i.none { border: 1.5px dashed var(--line); }
+.dots .more { margin-left: auto; font-size: 13px; color: var(--gold); font-weight: 600; font-variant-numeric: tabular-nums; }
+.quiet {
+  display: flex; justify-content: center; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 2px;
+  background: none; border: 0; color: var(--gold); font-family: var(--display); font-style: italic; font-weight: 500; font-size: 16px;
+}
+.quiet .q { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--gilt-line); display: grid; place-items: center; font-size: 13px; }
+/* How to play: a card in the middle of the screen, set out like an invitation. */
+.invite { width: min(100% - 44px, 400px); max-height: calc(100% - 44px); overflow-y: auto; padding: 24px 22px 20px; text-align: center; color: var(--ink); }
+.invite::backdrop { background: rgba(8, 20, 18, 0.72); }
+.invite h2 { font-size: 26px; margin-top: 4px; }
+.invite .flourish { margin: 6px auto 10px; }
+.invite .btn { width: 100%; margin-top: 16px; }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.steps li { display: flex; gap: 14px; align-items: center; padding: 11px 0; border-top: 1px solid rgba(216, 178, 90, 0.22); text-align: left; }
+.steps li:first-child { border-top: 0; }
+.steps .medal { width: 48px; height: 48px; }
+.steps .medal svg { width: 32px; height: 32px; }
+.step-text { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.4; color: var(--ink-dim); }
+.step-text b { font-family: var(--display); font-weight: 600; font-size: 16px; color: var(--gold); }
+/* A small framed canvas at the head of the card: three pigments beside the colour they make. */
+.mini-frame { width: 96px; margin: 0 auto 12px; padding: 5px; border-radius: 2px; background: linear-gradient(135deg, #E2C272, #B98F36 42%, #8E6A22 60%, #D8B25A); box-shadow: 0 0 0 1px #7A5A17, 0 8px 16px rgba(0, 0, 0, 0.35); }
+.mini-linen { position: relative; height: 62px; background: var(--linen); box-shadow: inset 0 0 0 1px #7A5A17; }
+.mini-linen i { position: absolute; border-radius: 50% 46% 54% 48%; box-shadow: inset 2px 2px 3px rgba(255, 255, 255, 0.35), inset -2px -3px 4px rgba(0, 0, 0, 0.18), 1px 2px 3px rgba(60, 40, 10, 0.3); }
+.mini-linen .b1 { width: 16px; height: 16px; left: 12px; top: 10px; background: #2B4FB8; }
+.mini-linen .b2 { width: 14px; height: 14px; left: 20px; top: 32px; background: #F2D83B; }
+.mini-linen .b3 { width: 30px; height: 28px; left: 46px; top: 17px; background: #8CAE81; }
+.wall-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding-top: 6px; }
+.wall-head h2 { font-size: 22px; }
+.wall-head span { color: var(--ink-dim); font-size: 13px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 16px; }
+.card {
+  display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 0; background: none; border: 0; min-width: 0;
+}
+.card-frame {
+  display: block; padding: 6px; border-radius: 2px;
+  background: linear-gradient(135deg, #E2C272, #B98F36 45%, #8E6A22 62%, #D8B25A);
+  box-shadow: 0 0 0 1px #7A5A17, 0 10px 22px rgba(0, 0, 0, 0.35);
+  transition: transform 180ms ease;
+}
+.card:hover .card-frame { transform: translateY(-3px); }
+.card-frame img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid #7A5A17; background: var(--panel); }
+.card-title { font-family: var(--display); font-weight: 600; font-size: 15px; line-height: 1.2; }
+.card-artist { color: var(--ink-dim); font-size: 12px; }
+.pips { display: flex; gap: 6px; }
+.pip { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line); }
+.pip.tried { border-color: var(--ink); }
+.pip.fine { border-color: var(--gold); box-shadow: 0 0 0 1.5px var(--gold); }
+.credit { color: var(--ink-dim); font-size: 12px; max-width: 60em; border-top: 1px solid var(--line); padding-top: 16px; }
+
+/* ---------- Play ---------- */
+#play { display: flex; justify-content: center; }
+#play[hidden] { display: none; }
+.play-inner { width: 100%; max-width: clamp(480px, 62vh, 700px); height: 100%; display: flex; flex-direction: column; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
+/* Music: a quiet switch on the menu and a small one beside the painting. The note is struck through when it is off. */
+.quiet-row { display: flex; justify-content: center; align-items: flex-start; gap: 22px; flex-wrap: wrap; }
+.quiet-row .quiet { width: auto; }
+.music .slash { display: none; }
+.music[aria-pressed="false"] .slash { display: inline; }
+.music[aria-pressed="false"] { opacity: 0.62; }
+.music-pip { justify-self: end; background: none; border: 0; padding: 2px; color: var(--gold); }
+.home-inner > .now-playing { color: var(--ink-dim); font-size: 12px; text-align: center; min-height: 1.3em; font-style: italic; }
+.topbar { display: grid; grid-template-columns: 1fr auto; align-items: center; min-height: 36px; }
+.topbar .link { justify-self: start; text-decoration: none; }
+.topbar .score { justify-self: end; font-size: 13px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.stage { flex: 1; min-height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.frame {
+  padding: 11px; border-radius: 3px;
+  background: linear-gradient(135deg, #E2C272, #B98F36 42%, #8E6A22 60%, #D8B25A);
+  box-shadow: 0 0 0 1px #7A5A17, 0 16px 34px rgba(0, 0, 0, 0.45);
+}
+.canvas {
+  position: relative; overflow: hidden; border: 2px solid #7A5A17;
+  background-color: var(--linen);
+  background-image: repeating-linear-gradient(0deg, rgba(120, 100, 70, 0.07) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(120, 100, 70, 0.07) 0 1px, transparent 1px 3px);
+}
+.zoomer {
+  position: absolute; inset: 0; transform-origin: 0 0; opacity: 0;
+  transition: transform 1100ms cubic-bezier(0.6, 0, 0.2, 1), opacity 500ms ease;
+}
+.zoomer.snap { transition: none; }
+.zoomer img { width: 100%; height: 100%; }
+.canvas[data-phase="look"] .zoomer, .canvas[data-phase="result"] .zoomer, .canvas[data-peek] .zoomer { opacity: 1; }
+.canvas[data-phase="mix"][data-peek] .mixpad { opacity: 0; pointer-events: none; }
+.ring {
+  position: absolute; aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+  transform: translate(-50%, -50%) scale(1.7); opacity: 0;
+  box-shadow: 0 0 0 calc(3px / var(--k, 1)) #F3EFE4, 0 0 0 calc(4.5px / var(--k, 1)) rgba(0, 0, 0, 0.6);
+  transition: transform 450ms ease, opacity 300ms ease;
+}
+.ring.on { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+.ring-fill { position: absolute; inset: 0; opacity: 0; }
+.canvas[data-phase="result"] .ring-fill { opacity: 1; }
+.mixpad {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity 500ms ease;
+}
+.canvas[data-phase="mix"] .mixpad { opacity: 1; pointer-events: auto; }
+/* The dashed ring marks where thrown paint lands. The paint itself is drawn on the canvas above it. */
+.landing {
+  flex: none; border-radius: 50%; border: 2px dashed #B3AA95; display: flex; align-items: center; justify-content: center;
+  text-align: center; color: #6B6455; font-size: 13px; font-weight: 500; padding: 14px; text-wrap: balance;
+}
+#paint { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#paint:active { cursor: grabbing; }
+.toss {
+  position: fixed; z-index: 6; width: 26px; height: 26px; pointer-events: none; border-radius: 50% 44% 54% 46%;
+  box-shadow: inset 0 -4px 6px rgba(0, 0, 0, 0.22), inset 0 3px 5px rgba(255, 255, 255, 0.3), 0 6px 10px rgba(0, 0, 0, 0.3);
+}
+/* Two equal halves, so the divider sits exactly under the middle of the frame. */
+.round-meta { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; align-items: center; font-size: 12.5px; color: var(--ink-dim); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.round-meta span { text-align: right; padding-right: 14px; }
+.round-meta span + span { text-align: left; padding: 0 0 0 14px; border-left: 1px solid var(--line); }
+.plaque { text-align: center; }
+.plaque h1 { font-size: 21px; line-height: 1.2; text-wrap: balance; }
+.plaque p { color: var(--ink-dim); font-size: 12.5px; margin-top: 2px; }
+.plaque h1, .plaque p { transition: color 700ms ease, opacity 700ms ease; }
+.plaque.dim h1, .plaque.dim p { color: var(--ivory); opacity: 0.42; }
+
+.tools { align-self: stretch; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.tool {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 62px; padding: 6px 2px; min-width: 0;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: 11px; font-weight: 500; white-space: nowrap;
+}
+.tool span { width: min-content; text-align: center; line-height: 1.15; white-space: normal; }
+.tool[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+.tool:disabled { opacity: 0.4; }
+.strip {
+  position: fixed; z-index: 4; width: 132px; height: 46px; border-radius: 8px; border: 3px solid var(--ink);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4); touch-action: none; cursor: grab;
+  transition: left 420ms cubic-bezier(0.3, 0.9, 0.3, 1), top 420ms cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+.strip[hidden] { display: none; }
+.strip:active { cursor: grabbing; }
+.bench { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.pair { display: flex; flex: none; }
+.swatch {
+  width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--ink); background: transparent;
+  transition: background-color 260ms ease, transform 300ms ease;
+}
+.swatch.empty { border-style: dashed; border-color: var(--line); }
+.swatch + .swatch { margin-left: -16px; }
+/* The sample lies over the edge of Yours. Once Yours holds a colour the two lose their own rims and share one, so
+   the colours meet with nothing between them and any difference shows at the join. */
+#sample { position: relative; z-index: 1; }
+.pair.live .swatch { border-color: transparent; background-clip: border-box; }
+.pair.live { filter: drop-shadow(2px 0 0 var(--ink)) drop-shadow(-2px 0 0 var(--ink)) drop-shadow(0 2px 0 var(--ink)) drop-shadow(0 -2px 0 var(--ink)); }
+.pair-labels { display: flex; justify-content: center; gap: 10px; font-size: 10.5px; color: var(--ink-dim); margin-top: 3px; letter-spacing: 0.04em; }
+.status { min-width: 0; }
+.status-line { min-height: 20px; }
+.status-line .link { padding: 0 2px; margin-left: 4px; }
+.status-main { font-family: var(--display); font-weight: 700; font-size: 21px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.status-sub { color: var(--ink-dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+.fly { position: fixed; z-index: 5; border-radius: 50%; border: 3px solid var(--ink); pointer-events: none; transition: all 650ms cubic-bezier(0.5, 0, 0.2, 1); }
+
+.mixing, .result { display: flex; flex-direction: column; gap: 10px; }
+.mixing[hidden], .result[hidden] { display: none; }
+/* The pigment tray: a walnut box with a brass inlay line, each pigment a glossy mound in a brass-rimmed well with an
+   engraved brass nameplate under it. */
+.palette {
+  --dab: clamp(36px, 5vh, 56px);
+  position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px 2px; padding: 13px 10px 11px; border-radius: 20px;
+  border: 1px solid #3A220E;
+  background:
+    repeating-linear-gradient(91deg, rgba(48, 24, 6, 0.16) 0 1px, transparent 1px 5px, rgba(255, 222, 170, 0.05) 5px 6px, transparent 6px 13px, rgba(48, 24, 6, 0.1) 13px 15px, transparent 15px 23px),
+    radial-gradient(130% 100% at 50% 0%, rgba(255, 210, 150, 0.2), transparent 62%),
+    linear-gradient(180deg, #8C5A2B, #70451F 52%, #5B3718);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 196, 0.32), inset 0 -3px 0 rgba(0, 0, 0, 0.3), 0 10px 22px rgba(0, 0, 0, 0.32);
+}
+.palette::before {
+  content: ''; position: absolute; inset: 6px; border-radius: 15px; pointer-events: none;
+  border: 1px solid rgba(226, 190, 106, 0.6); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(0, 0, 0, 0.3);
+}
+.dab { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0; background: none; border: 0; padding: 0; min-width: 0; }
+.dab-well {
+  width: calc(var(--dab) + 10px); height: calc(var(--dab) + 10px); border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 30%, #2E1B0B, #4A2D15 75%);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.6), inset 0 -1px 0 rgba(255, 226, 180, 0.2), 0 0 0 1.5px #CFA850, 0 0 0 3px #4A2D12, 0 2px 0 3px rgba(255, 232, 196, 0.14);
+}
+.dab-paint {
+  position: relative; width: var(--dab); height: var(--dab); border-radius: 52% 47% 54% 46% / 47% 54% 46% 53%;
+  /* One light for the whole tray, from the upper left: a small hot glint, a wide soft sheen around it, a darker
+     far side, and a little light bounced back up from the well. The swirl underneath is each mound's own. */
+  background-image:
+    radial-gradient(ellipse 22% 15% at 33% 25%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 100%),
+    radial-gradient(ellipse 70% 58% at 36% 30%, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(ellipse 60% 44% at 62% 92%, rgba(255, 240, 215, 0.16), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(circle at 38% 34%, rgba(0, 0, 0, 0) 34%, rgba(0, 0, 0, 0.34) 100%),
+    conic-gradient(from var(--turn, 30deg) at var(--peak, 54% 52%), rgba(255, 255, 255, 0.13), rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.13));
+  box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.3), inset 0 2px 3px rgba(255, 255, 255, 0.18), 2px 3px 4px rgba(0, 0, 0, 0.5);
+  transition: transform 120ms ease;
+}
+/* No two mounds are the same shape or swirl, but the light falls on all of them from the same side. */
+.dab:nth-child(5n + 1) .dab-paint { --turn: 110deg; --peak: 46% 55%; border-radius: 48% 52% 46% 54% / 53% 47% 54% 46%; }
+.dab:nth-child(5n + 2) .dab-paint { --turn: 250deg; --peak: 58% 46%; border-radius: 55% 45% 50% 50% / 46% 52% 48% 54%; }
+.dab:nth-child(5n + 3) .dab-paint { --turn: 15deg; --peak: 50% 60%; border-radius: 46% 54% 53% 47% / 50% 46% 54% 50%; }
+.dab:nth-child(5n + 4) .dab-paint { --turn: 190deg; --peak: 42% 48%; border-radius: 51% 49% 45% 55% / 55% 50% 50% 45%; }
+.dab:nth-child(7n + 3) .dab-paint { --turn: 320deg; scale: 0.95 1; }
+.dab:active:not(:disabled) .dab-paint { transform: scale(0.9); }
+.dab:disabled { opacity: 0.55; }
+.dab-name {
+  position: relative; margin-top: -4px; min-width: min(100% - 4px, calc(var(--dab) + 14px)); max-width: calc(100% - 4px); padding: 3px 3px 2px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-align: center;
+  /* --name is one size for the whole tray, set by fitNames() so the longest pigment name fits a column. */
+  font-size: var(--name, 10px); font-weight: 700; letter-spacing: 0.05em; text-indent: 0.05em; text-transform: uppercase; line-height: 1.3; color: #33250A;
+  text-shadow: 0 1px 0 rgba(255, 244, 210, 0.55);
+  background: linear-gradient(180deg, #EBD28C, #CFA850 55%, #AD8636);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(90, 62, 12, 0.5), 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+.dab-count {
+  position: absolute; top: -5px; right: calc(50% - var(--dab) / 2 - 14px); z-index: 1; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px;
+  background: linear-gradient(180deg, #F3E2A8, #D8B25A); color: var(--gold-ink); font-size: 12px; font-weight: 700; line-height: 22px; text-align: center;
+  box-shadow: 0 0 0 2px #4A2D12, 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+.actions { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 10px; }
+.result { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px 16px; display: flex; flex-direction: column; gap: 12px; }
+.result[hidden], .result [hidden] { display: none; }
+/* Once a mix is judged the painting stays the largest thing on the screen: the stage keeps at least two fifths of
+   the height, the tools (which have nothing to act on) step aside, and the feedback scrolls above a fixed button. */
+.result { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.result-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
+.result-scroll > * { flex: none; }
+.result-scroll.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+.result .btn { flex: none; }
+#play[data-phase="result"] .tools { display: none; }
+#play[data-phase="result"] .stage { flex: 1 1 0; min-height: 37%; }
+#play[data-phase="result"] .round-meta { display: none; }   /* the verdict under the score names the difficulty instead */
+.status-sub.verdict { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+.status-sub.verdict.passed { color: var(--gold); }
+.result p.result-head { font-family: var(--display); font-weight: 700; font-size: 19px; line-height: 1.2; color: var(--ink); }
+.result p.result-diff { font-size: 14.5px; color: var(--ink); margin-top: -6px; }
+.result-block { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid rgba(216, 178, 90, 0.22); }
+.tip-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14.5px; line-height: 1.4; color: var(--ink); }
+.tip-list li { padding-left: 16px; position: relative; }
+.tip-list li::before { content: ''; position: absolute; left: 2px; top: 0.55em; width: 6px; height: 6px; background: var(--gold); transform: rotate(45deg); }
+.result .btn { width: 100%; }
+.result p[hidden] { display: none; }
+/* Short phones: everything around the canvas tightens so the canvas keeps as much room as it can. */
+@media (max-height: 780px) {
+  .play-inner { gap: 6px; }
+  .stage { gap: 8px; }
+  .swatch { width: 42px; height: 42px; }
+  .status-main { font-size: 19px; }
+  .tool { min-height: 50px; }
+  .palette { padding: 11px 8px 9px; gap: 6px 2px; }
+  .result { padding: 14px 16px; gap: 9px; }
+  .result p.result-head { font-size: 18px; }
+  .result-block { padding-top: 9px; gap: 5px; }
+}
+
+/* ---------- Summary ---------- */
+#scrapbook { overflow-y: auto; }
+.book-inner { max-width: 620px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(36px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 18px; }
+.book-head, .summary-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+.book-head h1 { font-size: 40px; line-height: 1.05; }
+.book-head .lede { color: var(--ink-dim); font-size: 15px; }
+#bookIndex, #bookPainting { display: flex; flex-direction: column; gap: 22px; }
+#bookIndex[hidden], #bookPainting[hidden] { display: none; }
+.book-frame { padding: 9px; border-radius: 3px; background: linear-gradient(135deg, #E2C272, #B98F36 42%, #8E6A22 60%, #D8B25A); box-shadow: 0 0 0 1px #7A5A17, 0 14px 30px rgba(0, 0, 0, 0.4); max-width: 320px; }
+.book-frame img { width: 100%; border: 1px solid #7A5A17; }
+.book-head h1.book-title { font-size: 24px; line-height: 1.2; margin-top: 8px; }
+.pages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.page { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.page-head { display: flex; align-items: center; gap: 12px; }
+.page-head .pair .swatch { width: 40px; height: 40px; border-width: 2px; }
+.page-head .pair .swatch + .swatch { margin-left: -10px; }
+.page-head .what { flex: 1; min-width: 0; }
+.page-head .what b { display: block; font-family: var(--display); font-weight: 600; font-size: 15px; line-height: 1.2; }
+.page-head .what span { color: var(--ink-dim); font-size: 12px; }
+.page-head .pct { font-family: var(--display); font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.page .verdict { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+.page .verdict.passed { color: var(--gold); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border-radius: 999px; border: 1px solid var(--line); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.chip i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(243, 239, 228, 0.55); flex: none; }
+.page.blank { background: transparent; border-style: dashed; border-color: var(--line) !important; box-shadow: none; }
+.page.blank .what { opacity: 0.6; }
+.page-head .pct.perfect { color: var(--gold); }
+.page p { font-size: 14px; line-height: 1.45; color: var(--ink-dim); }
+.page p.said { color: var(--ink); font-weight: 600; }
+#summary { overflow-y: auto; }
+.summary-inner { max-width: 480px; margin: 0 auto; padding: calc(32px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(36px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 20px; }
+.summary-head h1 { font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums; }
+.summary-head .lede { color: var(--ink-dim); }
+.summary-actions { justify-content: center; }
+.rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.rows li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.rows .pair .swatch { width: 40px; height: 40px; border-width: 2px; }
+.rows .pair .swatch + .swatch { margin-left: -10px; }
+.rows .what { flex: 1; min-width: 0; }
+.rows .what b { display: block; font-family: var(--display); font-weight: 600; font-size: 15px; line-height: 1.2; }
+.rows .what span { color: var(--ink-dim); font-size: 12px; }
+.rows .pct { font-family: var(--display); font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
+.summary-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+@media (max-width: 359px) {
+  .dab-paint { width: 38px; height: 38px; }
+}
+/* Anything shorter than a tall phone: the swatches and the status sit side by side, which gives their row's
+   height back to the canvas. */
+@media (max-height: 960px) {
+  .bench { flex-direction: row; justify-content: center; align-items: center; gap: 14px; text-align: left; min-height: 62px; }
+  .bench .status { flex: 0 1 auto; }
+  .status-main { font-size: 18px; }
+  .status-line { min-height: 0; }
+}
+/* Short screens: the tools lose their pictures and keep their names, and the tray and buttons tighten. */
+@media (max-height: 700px) {
+  .plaque h1 { font-size: 16px; }
+  .tool { min-height: 38px; padding: 4px 2px; }
+  .tool svg { display: none; }
+  .dab-paint { width: 36px; height: 36px; }
+  .palette { gap: 4px 2px; padding: 8px 6px 6px; }
+  .btn { min-height: 44px; }
+  .stage { min-height: 170px; }
+}
+/* Very short screens, such as a small phone with the browser's bars showing: the painting's title moves up between
+   the Gallery link and the music button, on two lines at most, and the artist's line is left to the gallery. */
+@media (max-height: 600px) {
+  .play-inner { position: relative; padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .plaque { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 92px; right: 92px; height: 36px; display: flex; align-items: center; justify-content: center; }
+  .plaque h1 { font-size: 13px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .plaque p { display: none; }
+  .swatch { width: 36px; height: 36px; }
+  .bench { min-height: 50px; }
+  .status-main { font-size: 16px; }
+  .status-sub { font-size: 12px; }
+}
+/* Small round buttons in a corner: settings on the menu, music beside the painting. */
+.home-inner { position: relative; }
+.pip-btn { background: none; border: 0; padding: 2px; color: var(--gold); }
+.pip-btn .q, .music-pip .q { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--gilt-line); display: grid; place-items: center; }
+.gear { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right)); padding: 6px; }
+/* Volume: a brass-rimmed groove that fills with gold up to a round gilt knob. It sits under the music switch and
+   only while the music is on. */
+.music-item { display: flex; flex-direction: column; align-items: center; }
+.vol { display: flex; align-items: center; gap: 8px; color: var(--ink-dim); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+.vol[hidden], .vol-row[hidden] { display: none; }
+.vol-menu[hidden] { display: flex; visibility: hidden; }   /* keeps its place so the menu does not jump */
+.vol-menu .vol-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.music-vol { -webkit-appearance: none; appearance: none; --v: 50%; display: block; width: 148px; height: 36px; margin: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
+.vol-set { flex: 1 1 0; min-width: 0; max-width: 280px; }
+.vol-set .music-vol { width: 100%; }
+.music-vol::-webkit-slider-runnable-track {
+  height: 8px; border-radius: 4px; background: linear-gradient(180deg, #F0D48A, #C99F45) 0 0 / var(--v) 100% no-repeat, rgba(0, 0, 0, 0.34);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--gilt-line);
+}
+.music-vol::-moz-range-track {
+  height: 8px; border-radius: 4px; background: linear-gradient(180deg, #F0D48A, #C99F45) 0 0 / var(--v) 100% no-repeat, rgba(0, 0, 0, 0.34);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--gilt-line);
+}
+.music-vol::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%; border: 1px solid #7A5A17;
+  background: radial-gradient(circle at 36% 30%, #FFF3C9, #E3BE62 48%, #B08A35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+.music-vol::-moz-range-thumb {
+  width: 22px; height: 22px; border-radius: 50%; border: 1px solid #7A5A17;
+  background: radial-gradient(circle at 36% 30%, #FFF3C9, #E3BE62 48%, #B08A35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+.music-vol:focus-visible { outline: none; }
+.music-vol:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ink); outline-offset: 2px; }
+.music-vol:focus-visible::-moz-range-thumb { outline: 2px solid var(--ink); outline-offset: 2px; }
+.round-note { text-align: center; font-size: 12.5px; color: var(--ink-dim); margin-top: -4px; }
+/* Settings */
+#settings { overflow-y: auto; }
+.set-inner { max-width: 520px; }
+.set-card { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; }
+.set-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.set-text b { font-family: var(--display); font-weight: 600; font-size: 18px; }
+.set-text span { font-size: 13px; color: var(--ink-dim); }
+.set-text span:empty { display: none; }
+.switch { flex: none; position: relative; width: 50px; height: 30px; padding: 0; border-radius: 15px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.18); transition: background 160ms ease, border-color 160ms ease; }
+.switch i { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink-dim); transition: transform 160ms ease, background 160ms ease; }
+.switch[aria-pressed="true"] { background: rgba(216, 178, 90, 0.22); border-color: var(--gilt-line); opacity: 1; }
+.switch[aria-pressed="true"] i { transform: translateX(20px); background: var(--gilt); }
+.switch[aria-pressed="false"] { opacity: 1; }
+.btn.small { min-height: 38px; padding: 6px 16px; font-size: 14px; }
+.btn.danger { border-color: #E0A090; color: #F0B9AB; }
+.set-confirm { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.set-confirm[hidden] { display: none; }
+.set-confirm-row { display: flex; gap: 10px; justify-content: flex-end; }
+.set-credit { font-size: 13px; color: var(--ink-dim); }
+.set-credit b { color: var(--ink); font-weight: 600; }
+.set-credit a { color: var(--gold); }
+/* Calm motion, chosen in Settings: the same as the device asking for reduced motion. */
+.calm .launch, .calm .launch * { animation: none !important; transition: none; }
+.calm .launch-swirl { display: none; }
+.calm .meter i, .calm .switch, .calm .switch i { transition: none; }
+.calm .zoomer, .calm .ring, .calm .mixpad, .calm .swatch, .calm .fly, .calm .card-frame, .calm .dab-paint, .calm .strip, .calm .plaque h1, .calm .plaque p { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .zoomer, .ring, .mixpad, .swatch, .fly, .card-frame, .dab-paint, .strip, .plaque h1, .plaque p { transition: none; }
+}
+</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true">
+  <defs>
+    <linearGradient id="gildL" x1="0" x2="1"><stop offset="0" stop-color="#D8B25A" stop-opacity="0"></stop><stop offset="1" stop-color="#D8B25A"></stop></linearGradient>
+    <linearGradient id="gildR" x1="0" x2="1"><stop offset="0" stop-color="#D8B25A"></stop><stop offset="1" stop-color="#D8B25A" stop-opacity="0"></stop></linearGradient>
+    <symbol id="flourish" viewBox="0 0 240 16">
+      <rect x="0" y="7.5" width="90" height="1" fill="url(#gildL)"></rect>
+      <rect x="150" y="7.5" width="90" height="1" fill="url(#gildR)"></rect>
+      <path d="M120 1l7 7-7 7-7-7z" fill="none" stroke="#D8B25A" stroke-width="1.2"></path>
+      <path d="M120 5l3 3-3 3-3-3z M102 8l3-3 3 3-3 3z M132 8l3-3 3 3-3 3z" fill="#D8B25A"></path>
+      <circle cx="95" cy="8" r="1.2" fill="#D8B25A"></circle><circle cx="145" cy="8" r="1.2" fill="#D8B25A"></circle>
+    </symbol>
+  </defs>
+</svg>
+<button id="launch" class="launch" type="button" aria-label="Restoration Room, a colour mixing game. Start the game">
+  <span class="launch-frame" aria-hidden="true">
+    <span class="launch-linen">
+      <span class="launch-swirl"><i class="drop d1"></i><i class="drop d2"></i><i class="drop d3"></i></span>
+      <i class="launch-pool"></i>
+    </span>
+  </span>
+  <svg class="flourish launch-flourish" viewBox="0 0 240 16" aria-hidden="true"><use href="#flourish"></use></svg>
+  <span class="launch-eyebrow">A colour mixing game</span>
+  <span class="launch-title">Restoration Room</span>
+  <span class="launch-tap">Tap anywhere to start</span>
+</button>
+<div id="app" inert>
+
+  <section id="home" class="screen">
+    <div class="home-inner">
+      <button id="openSettings" class="pip-btn gear" type="button" aria-label="Settings"><span class="q" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800"></path><circle cx="12" cy="12" r="6.500"></circle></svg></span></button>
+      <header class="intro">
+        <p class="eyebrow">A colour mixing game</p>
+        <h1 id="homeTitle" tabindex="-1">Restoration Room</h1>
+        <svg class="flourish" viewBox="0 0 240 16" aria-hidden="true"><use href="#flourish"></use></svg>
+        <p class="lede">Mix your own paint to match the masters.</p>
+        <p id="welcome" class="welcome"></p>
+      </header>
+      <div class="menu">
+        <section class="play-card" aria-labelledby="modesLabel">
+          <h2 id="modesLabel" class="label">Difficulty</h2>
+          <div id="modes" class="modes" role="radiogroup" aria-labelledby="modesLabel"></div>
+          <p id="modeHelp" class="mode-help"></p>
+          <div class="progress">
+            <div class="meter" aria-hidden="true"><i id="meterFill"></i></div>
+            <p id="tally" class="tally"></p>
+          </div>
+          <button id="begin" class="btn primary" type="button">Begin a round</button>
+          <p class="round-note">Five colours, each from a different painting.</p>
+        </section>
+        <button id="openBook" class="show gilded" type="button">
+          <span class="show-top">
+            <span class="medal"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.500 5-1.900 8-1.500V5c-3-.4-6 0-8 1.500z"></path><path d="M12 6.5v13"></path></svg></span>
+            <span class="show-text"><span class="show-title">Scrapbook</span><span class="show-note">Your best mix of every colour</span></span>
+            <span class="chev" aria-hidden="true"></span>
+          </span>
+          <span class="dots"><span id="bookDots" class="dots" aria-hidden="true"></span><span id="bookTally" class="more"></span></span>
+        </button>
+        <div class="quiet-row">
+          <button id="openHow" class="quiet" type="button"><span class="q" aria-hidden="true">?</span>How To Play</button>
+          <div class="music-item">
+            <button class="quiet music" type="button" aria-pressed="true"><span class="q" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.500V5.500l10-2v12"></path><circle cx="6.500" cy="17.500" r="2.500"></circle><circle cx="16.500" cy="15.500" r="2.500"></circle><path class="slash" d="M4 4l16 16"></path></svg></span><span class="music-word">Music On</span></button>
+            <label class="vol vol-menu"><span class="vol-word">Volume</span><input class="music-vol" type="range" min="0" max="100" step="1" value="50" aria-label="Music volume"></label>
+          </div>
+        </div>
+      </div>
+      <p class="now-playing" aria-live="polite"></p>
+      <div class="wall-head">
+        <h2>The collection</h2>
+        <span>Choose a painting to mix all of its colours</span>
+      </div>
+      <div id="gallery" class="gallery"></div>
+      <p class="credit">Paintings are public-domain works photographed by The Metropolitan Museum of Art, New York, and shared through its Open Access programme. This game is not affiliated with the museum. Music credits are in Settings.</p>
+    </div>
+  </section>
+
+  <section id="play" class="screen" hidden>
+    <div class="play-inner">
+      <div class="topbar">
+        <button id="toGallery" class="link" type="button">&larr; Gallery</button>
+        <button class="music music-pip" type="button" aria-pressed="true" aria-label="Music"><span class="q" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.500V5.500l10-2v12"></path><circle cx="6.500" cy="17.500" r="2.500"></circle><circle cx="16.500" cy="15.500" r="2.500"></circle><path class="slash" d="M4 4l16 16"></path></svg></span></button>
+      </div>
+      <div id="plaque" class="plaque">
+        <h1 id="title"></h1>
+        <p id="byline"></p>
+      </div>
+      <div id="stage" class="stage">
+        <div id="frame" class="frame">
+          <div id="canvas" class="canvas" data-phase="load">
+            <div id="zoomer" class="zoomer">
+              <img id="painting" alt="">
+              <div id="ring" class="ring"><div id="ringFill" class="ring-fill"></div></div>
+            </div>
+            <div class="mixpad">
+              <div id="landing" class="landing"><span id="landingHint">Tap a pigment to throw it here</span></div>
+              <canvas id="paint" aria-label="Your paint. Drag a finger through it to stir."></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="tools" role="toolbar" aria-label="Mixing tools">
+          <button id="peek" class="tool" type="button" aria-pressed="false" disabled>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M6 16l4-5 3 3.5 2-2.5 3 4z" fill="currentColor"></path></svg>
+            <span id="peekLabel">View Painting</span>
+          </button>
+          <button id="stripBtn" class="tool" type="button" aria-pressed="false" disabled>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="2" fill="currentColor"></rect></svg>
+            <span>Sample Strip</span>
+          </button>
+          <button id="gatherBtn" class="tool" type="button" disabled>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 4l5 5M9 5v4H5M20 4l-5 5M15 5v4h4M4 20l5-5M9 19v-4H5M20 20l-5-5M15 19v-4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            <span>Gather Paint</span>
+          </button>
+          <button id="strokeBtn" class="tool" type="button" disabled>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 13c3-3 6 3 9 0s6 3 9 0M3 18c3-3 6 3 9 0s6 3 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+            <span id="strokeLabel">Auto Stroke</span>
+          </button>
+          <button id="fingerBtn" class="tool" type="button" disabled>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle id="fingerDot" cx="12" cy="12" r="8" fill="currentColor"></circle></svg>
+            <span id="fingerLabel">Broad Brush</span>
+          </button>
+        </div>
+        <p id="score" class="round-meta"></p>
+      </div>
+      <div class="bench">
+        <div>
+          <div id="pair" class="pair">
+            <div id="sample" class="swatch empty"></div>
+            <div id="yours" class="swatch empty"></div>
+          </div>
+          <div class="pair-labels"><span>Sample</span><span>Yours</span></div>
+        </div>
+        <div class="status" aria-live="polite">
+          <p id="statusMain" class="status-main"></p>
+          <p class="status-line"><span id="statusSub" class="status-sub"></span> <button id="skip" class="link" type="button">Skip</button></p>
+        </div>
+      </div>
+      <div id="mixing" class="mixing">
+        <div id="palette" class="palette" role="group" aria-label="Pigments"></div>
+        <div class="actions">
+          <button id="undo" class="btn" type="button">Undo</button>
+          <button id="wipe" class="btn" type="button">Wipe</button>
+          <button id="done" class="btn primary" type="button">Done</button>
+        </div>
+      </div>
+      <div id="result" class="result" hidden>
+        <div id="resultScroll" class="result-scroll" tabindex="0">
+          <p id="direction" class="result-head"></p>
+          <p id="differs" class="result-diff"></p>
+          <div id="tips" class="result-block">
+            <p class="label">Next time</p>
+            <ul id="tipList" class="tip-list"></ul>
+          </div>
+          <div class="result-block">
+            <p id="usedLabel" class="label"></p>
+            <ul id="usedChips" class="chips"></ul>
+          </div>
+        </div>
+        <button id="next" class="btn primary" type="button">Next painting</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="summary" class="screen" hidden>
+    <div class="summary-inner">
+      <header class="summary-head">
+        <p class="eyebrow" id="summaryEyebrow">Round complete</p>
+        <h1 id="summaryPct"></h1>
+        <svg class="flourish" viewBox="0 0 240 16" aria-hidden="true"><use href="#flourish"></use></svg>
+        <p id="summaryLede" class="lede"></p>
+      </header>
+      <ul id="rows" class="rows"></ul>
+      <div class="summary-actions">
+        <button id="again" class="btn primary" type="button">Play another five</button>
+        <button id="summaryGallery" class="btn" type="button">Back to the gallery</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="scrapbook" class="screen" hidden>
+    <div class="book-inner">
+      <div class="topbar">
+        <button id="bookBack" class="link" type="button">&larr; Gallery</button>
+        <p id="bookCount" class="score"></p>
+      </div>
+      <div id="bookIndex">
+        <header class="book-head">
+          <p class="eyebrow">Your best mixes</p>
+          <h1>Scrapbook</h1>
+          <svg class="flourish" viewBox="0 0 240 16" aria-hidden="true"><use href="#flourish"></use></svg>
+          <p class="lede">The closest mix you have made of every colour. Choose a painting to see its colours.</p>
+        </header>
+        <div id="shelf" class="gallery"></div>
+      </div>
+      <div id="bookPainting" hidden>
+        <header class="book-head">
+          <div class="book-frame"><img id="bookImage" alt=""></div>
+          <h1 id="bookTitle" class="book-title"></h1>
+          <p id="bookByline" class="lede"></p>
+          <svg class="flourish" viewBox="0 0 240 16" aria-hidden="true"><use href="#flourish"></use></svg>
+        </header>
+        <ol id="pages" class="pages"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="settings" class="screen" hidden>
+    <div class="book-inner set-inner">
+      <div class="topbar">
+        <button id="setBack" class="link" type="button">&larr; Gallery</button>
+      </div>
+      <header class="book-head">
+        <p class="eyebrow">Make yourself comfortable</p>
+        <h1>Settings</h1>
+        <svg class="flourish" viewBox="0 0 240 16" aria-hidden="true"><use href="#flourish"></use></svg>
+      </header>
+      <section class="set-card gilded" aria-labelledby="setSound">
+        <h2 id="setSound" class="label">Sound</h2>
+        <div class="set-row">
+          <div class="set-text"><b>Music</b><span class="now-playing" data-idle="Quiet piano while you mix."></span></div>
+          <button class="music switch" type="button" aria-pressed="true" aria-label="Music"><i aria-hidden="true"></i></button>
+        </div>
+        <div class="set-row vol-row">
+          <div class="set-text"><b>Volume</b></div>
+          <label class="vol vol-set"><input class="music-vol" type="range" min="0" max="100" step="1" value="50" aria-label="Music volume"></label>
+        </div>
+      </section>
+      <section class="set-card gilded" aria-labelledby="setMotion">
+        <h2 id="setMotion" class="label">Motion</h2>
+        <div class="set-row">
+          <div class="set-text"><b>Calm motion</b><span>Skip the zooming, flying and splashing animations.</span></div>
+          <button id="calmSwitch" class="switch" type="button" aria-pressed="false" aria-label="Calm motion"><i aria-hidden="true"></i></button>
+        </div>
+      </section>
+      <section class="set-card gilded" aria-labelledby="setProgress">
+        <h2 id="setProgress" class="label">Progress</h2>
+        <div class="set-row">
+          <div class="set-text"><b>Start afresh</b><span id="resetNote"></span></div>
+          <button id="resetAsk" class="btn small" type="button">Reset</button>
+        </div>
+        <div id="resetSure" class="set-confirm" hidden>
+          <p>Erase every score and empty your scrapbook? This cannot be undone.</p>
+          <div class="set-confirm-row">
+            <button id="resetNo" class="btn small" type="button">Keep them</button>
+            <button id="resetYes" class="btn small danger" type="button">Erase</button>
+          </div>
+        </div>
+      </section>
+      <section class="set-card gilded" aria-labelledby="setCredits">
+        <h2 id="setCredits" class="label">Credits</h2>
+        <p class="set-credit"><b>Paintings.</b> Public-domain works photographed by The Metropolitan Museum of Art, New York, and shared through its Open Access programme. This game is not affiliated with the museum.</p>
+        <p class="set-credit"><b>Music.</b> Chopin nocturnes Op. 9 No. 2, Op. 55 No. 2 and Op. 72 No. 1, from Musopen&rsquo;s public-domain recordings (CC0).</p>
+        <p class="set-credit">&ldquo;Gymnopedie No 1&rdquo; Kevin MacLeod (incompetech.com). Licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons: By Attribution 4.0</a>.</p>
+      </section>
+    </div>
+  </section>
+
+</div>
+<dialog id="howTo" class="invite gilded" aria-labelledby="howTitle">
+  <div class="mini-frame" aria-hidden="true"><div class="mini-linen"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div></div>
+  <p class="eyebrow">Four short steps</p>
+  <h2 id="howTitle">How To Play</h2>
+  <svg class="flourish" viewBox="0 0 240 16" aria-hidden="true"><use href="#flourish"></use></svg>
+  <ol class="steps">
+    <li><span class="medal"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1.5"></rect><circle cx="10" cy="12.5" r="3.2"></circle><path d="M15.500 9h2.500M15.500 12h2.500"></path></svg></span><span class="step-text"><b>I. Look</b><span>A painting appears and one of its colours is circled.</span></span></li>
+    <li><span class="medal"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.500c2.200 3 3.500 4.900 3.500 6.600a3.500 3.500 0 1 1-7 0c0-1.700 1.300-3.600 3.500-6.600z"></path><path d="M12.500 18.500c1.500 1.800 6.500 1.600 6.500-2.300 0-3.600-5-3.900-5-1 0 2 2.800 2 2.800.4"></path></svg></span><span class="step-text"><b>II. Mix</b><span>The canvas clears. Tap pigments to throw them on, then stir them together with your finger.</span></span></li>
+    <li><span class="medal"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="5.200"></circle><circle cx="15" cy="12" r="5.200"></circle></svg></span><span class="step-text"><b>III. Reveal</b><span>Press Done to see how close your mix is to the circled colour.</span></span></li>
+    <li><span class="medal"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500"></circle><path d="M8 12.400l2.800 2.800L16 9.400"></path></svg></span><span class="step-text"><b>IV. Move on</b><span>Reach the pass mark for your difficulty to move on. Your best mix of each colour is kept in your scrapbook.</span></span></li>
+  </ol>
+  <button id="howClose" class="btn primary" type="button">Understood</button>
+</dialog>
+<div id="strip" class="strip" hidden aria-label="Sample colour strip. Drag it anywhere."></div>
+<script src="mix.js"></script>
+<script src="paint.js"></script>
+<script src="data.js"></script>
+<script src="music.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
