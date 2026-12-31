@@ -125,22 +125,28 @@ img { max-width: 100%; display: block; }
 .menu { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 440px; margin: 0 auto; }
 .play-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .label { font-family: var(--body); font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
-.modes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.modes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .mode {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 6px 4px; min-width: 0;
-  border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 15px; line-height: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 64px; padding: 6px 4px; min-width: 0;
+  border-radius: 12px; text-align: center; line-height: 1;
 }
-.mode b { font-weight: 600; }
-.mode span { font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+/* --mode-name is one size for all the names, set by fitModes() so the longest fits its button.
+   Each line's box is exactly as tall as its capitals or digits (0.708 of the size in the display face, 0.727 in the
+   body face; the display face sits 0.0615 low in such a box, which the margins take back). So the button centres
+   the letters themselves, top of the capitals to the foot of the digits, at any size. */
+.mode b { max-width: 100%; font-family: var(--display); font-weight: 700; font-size: var(--mode-name, 21px); line-height: 0.708; margin: -0.0615em 0 0.0615em; white-space: nowrap; }
+.mode span { font-size: 12.5px; line-height: 0.727; font-variant-numeric: tabular-nums; }
+/* Type is set on whole pixels, which can leave the pair a fraction high or low; fitModes() measures that and levels it. */
+.mode b, .mode span { transform: translateY(var(--mode-nudge, 0px)); }
 /* Each difficulty has its own tone on a scale from yellow to deep gold. A button is outlined in its tone and fills with it when chosen. */
 .mode[data-mode="easy"]   { --tone: #F2DC6B; --hi: #FBEE9E; --lo: #E3C846; }
 .mode[data-mode="normal"] { --tone: #E3BE55; --hi: #F0D47E; --lo: #CFA63C; }
 .mode[data-mode="hard"]   { --tone: #C8962E; --hi: #DEB251; --lo: #AC7B1C; }
 .mode[data-mode="artist"] { --tone: #A8741F; --hi: #C28E39; --lo: #8B5C12; }
-.mode { background: color-mix(in srgb, var(--tone) 9%, transparent); border: 1.5px solid color-mix(in srgb, var(--tone) 75%, transparent); color: var(--tone); }
-.mode span { color: var(--tone); opacity: 0.85; }
-.mode[aria-checked="true"] { background: linear-gradient(180deg, var(--hi), var(--tone) 60%, var(--lo)); border-color: var(--lo); color: var(--gold-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 3px 8px rgba(0, 0, 0, 0.25); }
-.mode[aria-checked="true"] span { color: var(--gold-ink); opacity: 1; }
+.mode { background: color-mix(in srgb, var(--tone) 12%, transparent); border: 1.5px solid color-mix(in srgb, var(--tone) 75%, transparent); color: var(--tone); }
+.mode span { color: var(--tone); opacity: 0.9; }
+.mode[aria-checked="true"] { background: linear-gradient(180deg, var(--hi), var(--tone) 60%, var(--lo)); border-color: var(--lo); color: var(--gold-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(122, 90, 23, 0.35), 0 5px 12px rgba(0, 0, 0, 0.35); }
+.mode[aria-checked="true"] span { color: var(--gold-ink); opacity: 1; font-weight: 600; }
 .mode-help { font-size: 14px; color: var(--ink); }
 .progress { display: flex; flex-direction: column; gap: 6px; }
 .meter { height: 6px; border-radius: 3px; background: rgba(243, 239, 228, 0.14); overflow: hidden; }
@@ -212,7 +218,7 @@ img { max-width: 100%; display: block; }
 #play { display: flex; justify-content: center; }
 #play[hidden] { display: none; }
 .play-inner { width: 100%; max-width: clamp(480px, 62vh, 700px); height: 100%; display: flex; flex-direction: column; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
-/* Music: a quiet switch on the menu and a small one beside the painting. The note is struck through when it is off. */
+/* Music: a quiet switch on the menu, beside the link to the rules, and a small one beside the painting. The note is struck through when it is off. */
 .quiet-row { display: flex; justify-content: center; align-items: flex-start; gap: 22px; flex-wrap: wrap; }
 .quiet-row .quiet { width: auto; }
 .music .slash { display: none; }
@@ -490,32 +496,21 @@ img { max-width: 100%; display: block; }
 .pip-btn { background: none; border: 0; padding: 2px; color: var(--gold); }
 .pip-btn .q, .music-pip .q { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--gilt-line); display: grid; place-items: center; }
 .gear { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right)); padding: 6px; }
-/* Volume: a brass-rimmed groove that fills with gold up to a round gilt knob. It sits under the music switch and
-   only while the music is on. */
-.music-item { display: flex; flex-direction: column; align-items: center; }
-.vol { display: flex; align-items: center; gap: 8px; color: var(--ink-dim); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+/* Volume: a fine line that turns gold up to a plain gold dot. On the menu it has a row of its own under the two
+   links, centred, with a quiet speaker at one end and a loud one at the other. It is only there while the music is on. */
+.vol { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--ink-dim); }
 .vol[hidden], .vol-row[hidden] { display: none; }
 .vol-menu[hidden] { display: flex; visibility: hidden; }   /* keeps its place so the menu does not jump */
+.vol-menu { margin-top: -8px; }
+.vol-menu svg { flex: none; }
 .vol-menu .vol-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.music-vol { -webkit-appearance: none; appearance: none; --v: 50%; display: block; width: 148px; height: 36px; margin: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
-.vol-set { flex: 1 1 0; min-width: 0; max-width: 280px; }
+.music-vol { -webkit-appearance: none; appearance: none; --v: 50%; display: block; width: min(190px, 52vw); height: 36px; margin: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
+.vol-set { flex: 1 1 0; min-width: 0; max-width: 240px; }
 .vol-set .music-vol { width: 100%; }
-.music-vol::-webkit-slider-runnable-track {
-  height: 8px; border-radius: 4px; background: linear-gradient(180deg, #F0D48A, #C99F45) 0 0 / var(--v) 100% no-repeat, rgba(0, 0, 0, 0.34);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--gilt-line);
-}
-.music-vol::-moz-range-track {
-  height: 8px; border-radius: 4px; background: linear-gradient(180deg, #F0D48A, #C99F45) 0 0 / var(--v) 100% no-repeat, rgba(0, 0, 0, 0.34);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--gilt-line);
-}
-.music-vol::-webkit-slider-thumb {
-  -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%; border: 1px solid #7A5A17;
-  background: radial-gradient(circle at 36% 30%, #FFF3C9, #E3BE62 48%, #B08A35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 5px rgba(0, 0, 0, 0.5);
-}
-.music-vol::-moz-range-thumb {
-  width: 22px; height: 22px; border-radius: 50%; border: 1px solid #7A5A17;
-  background: radial-gradient(circle at 36% 30%, #FFF3C9, #E3BE62 48%, #B08A35); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 2px 5px rgba(0, 0, 0, 0.5);
-}
+.music-vol::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(var(--gold), var(--gold)) 0 0 / var(--v) 100% no-repeat, var(--line); }
+.music-vol::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(var(--gold), var(--gold)) 0 0 / var(--v) 100% no-repeat, var(--line); }
+.music-vol::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; border: 0; background: var(--gold); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+.music-vol::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; border: 0; background: var(--gold); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
 .music-vol:focus-visible { outline: none; }
 .music-vol:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ink); outline-offset: 2px; }
 .music-vol:focus-visible::-moz-range-thumb { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -612,11 +607,13 @@ img { max-width: 100%; display: block; }
         </button>
         <div class="quiet-row">
           <button id="openHow" class="quiet" type="button"><span class="q" aria-hidden="true">?</span>How To Play</button>
-          <div class="music-item">
-            <button class="quiet music" type="button" aria-pressed="true"><span class="q" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.500V5.500l10-2v12"></path><circle cx="6.500" cy="17.500" r="2.500"></circle><circle cx="16.500" cy="15.500" r="2.500"></circle><path class="slash" d="M4 4l16 16"></path></svg></span><span class="music-word">Music On</span></button>
-            <label class="vol vol-menu"><span class="vol-word">Volume</span><input class="music-vol" type="range" min="0" max="100" step="1" value="50" aria-label="Music volume"></label>
-          </div>
+          <button class="quiet music" type="button" aria-pressed="true"><span class="q" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.500V5.500l10-2v12"></path><circle cx="6.500" cy="17.500" r="2.500"></circle><circle cx="16.500" cy="15.500" r="2.500"></circle><path class="slash" d="M4 4l16 16"></path></svg></span><span class="music-word">Music On</span></button>
         </div>
+        <label class="vol vol-menu">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9.500h3l4.500-3.500v12L8 14.500H5z"></path></svg>
+          <span class="vol-word">Volume</span><input class="music-vol" type="range" min="0" max="100" step="1" value="50" aria-label="Music volume">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.500h3l4.500-3.500v12L6 14.500H3z"></path><path d="M14.500 9a4.200 4.200 0 0 1 0 6"></path><path d="M17.500 6.500a8 8 0 0 1 0 11"></path></svg>
+        </label>
       </div>
       <p class="now-playing" aria-live="polite"></p>
       <div class="wall-head">

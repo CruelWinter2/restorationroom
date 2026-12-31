@@ -12,6 +12,7 @@
   const GRID_MAX = 92000;      // the most cells, used on large canvases
   const STREAK_FREE = 4;       // unevenness the curator lets pass before streaks cost points
   const STREAK_MAX = 20;       // most points that streaks can cost
+  const MODE_MAX = 21, MODE_MIN = 11; // largest and smallest type for the difficulty names, in pixels
   const NAME_MAX = 12, NAME_MIN = 6; // largest and smallest type on the pigment nameplates, in pixels
   const SLOW = 420, FAST = 1000; // finger speed in pixels a second: at SLOW or below a stroke is smooth, at FAST or above it is ridgy
   const BEST_KEY = 'restoration-room.best.v1', MODE_KEY = 'restoration-room.mode.v1';
@@ -224,6 +225,37 @@
     dots.textContent = '';
     for (let n = 0; n < 6; n++) { const dot = el('i', latest[n] ? null : 'none'); if (latest[n]) dot.style.background = latest[n].mix; dots.appendChild(dot); }
     $('openBook').setAttribute('aria-label', 'Scrapbook. Your best mix of ' + kept + ' of ' + total + ' colours.');
+    fitModes();
+  }
+  // The difficulty names share one type size: the largest at which every name fits its button.
+  function fitModes() {
+    const box = $('modes'), names = Array.from(box.querySelectorAll('b'));
+    if (!names.length || !box.offsetWidth) return;
+    let size = MODE_MAX;
+    for (; size > MODE_MIN; size -= 0.5) {
+      box.style.setProperty('--mode-name', size + 'px');
+      if (names.every(n => n.scrollWidth <= n.clientWidth)) break;
+    }
+    box.style.setProperty('--mode-name', size + 'px');
+    // Level the pair: the space above the capitals is made equal to the space below the digits.
+    box.style.setProperty('--mode-nudge', '0px');
+    const button = names[0].parentNode, edge = button.getBoundingClientRect();
+    const above = baseline(names[0]) - inkRise(names[0], 'H') - edge.top, below = edge.bottom - baseline(button.querySelector('span'));
+    box.style.setProperty('--mode-nudge', ((below - above) / 2).toFixed(2) + 'px');
+  }
+  // Where a line of text's baseline is on the screen, and how far a letter rises above it.
+  function baseline(node) {
+    const mark = el('i');
+    mark.style.cssText = 'display:inline-block;width:0;height:0';
+    node.appendChild(mark);
+    const y = mark.getBoundingClientRect().bottom;
+    mark.remove();
+    return y;
+  }
+  function inkRise(node, letter) {
+    const cs = getComputedStyle(node), pen = document.createElement('canvas').getContext('2d');
+    pen.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    return pen.measureText(letter).actualBoundingBoxAscent;
   }
 
   function randomQueue() {
@@ -863,7 +895,7 @@
     $('scrapbook').scrollTop = 0;
   }
 
-  function goHome() { setTools(false); token++; state.queue = []; renderHome(); show('home'); }
+  function goHome() { setTools(false); token++; state.queue = []; renderHome(); show('home'); fitModes(); }
 
   /* ---------- wiring ---------- */
   $('begin').addEventListener('click', () => beginSession(randomQueue(), false));
@@ -937,6 +969,7 @@
     if (i >= 0 && keys[i]) addDrop(keys[i], document.querySelectorAll('.dab')[i]);
   });
   if (window.ResizeObserver) new ResizeObserver(() => { fitFrame(); fadeResult(); }).observe($('stage')); else window.addEventListener('resize', () => { fitFrame(); fadeResult(); });
+  window.addEventListener('resize', fitModes);
   $('resultScroll').addEventListener('scroll', fadeResult, { passive: true });
 
   // A greeting under the title: a plain welcome on the first visit, welcome back after that.
@@ -962,5 +995,5 @@
   show('home');
   $('launch').addEventListener('click', endLaunch);
   setTimeout(() => { if (!$('launch').classList.contains('out')) $('launch').focus({ preventScroll: true }); }, 50);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNames);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitNames(); fitModes(); });
 })();
