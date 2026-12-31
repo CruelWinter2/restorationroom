@@ -91,5 +91,8 @@
   ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, true));
   // Silent while the game is in the background.
   document.addEventListener('visibilitychange', () => { if (document.hidden) audio.pause(); else if (on && started) play(); });
+  // The phone app says for itself when it is put away and brought back.
+  window.addEventListener('apppause', () => audio.pause());
+  window.addEventListener('appresume', () => { if (on && started && !document.hidden) play(); });
   label();
 })();

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the gallery wall, the same green as the page's ground -->
+    <color name="ic_launcher_background">#16332F</color>
+    <color name="ground">#16332F</color>
+</resources>

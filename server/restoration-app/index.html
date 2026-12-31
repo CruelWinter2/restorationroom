@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restoration Room for Android</title>
+<meta name="description" content="Download Restoration Room, a colour mixing game set in a museum gallery, for your Android phone.">
+<meta name="theme-color" content="#16332F">
+<link rel="icon" href="icon.png">
+<style>
+/* The page wears the game's own look: the gallery wall, gilt edges, and its two typefaces. */
+@font-face { font-family: 'Inter'; font-weight: 400; font-display: swap; src: url(/restoration/fonts/inter-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 600; font-display: swap; src: url(/restoration/fonts/inter-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Playfair Display'; font-weight: 700; font-display: swap; src: url(/restoration/fonts/playfair-display-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Playfair Display'; font-style: italic; font-weight: 500; font-display: swap; src: url(/restoration/fonts/playfair-display-latin-500-italic.woff2) format('woff2'); }
+:root {
+  color-scheme: dark;
+  --ground: #16332F; --panel: #1E423C; --ink: #F3EFE4; --ink-dim: #C9D6CF; --gold: #D8B25A; --gold-ink: #2A210B;
+  --gilt: linear-gradient(180deg, #EBCB7C, #D2A84C 60%, #C49A40);
+  --display: 'Playfair Display', 'Iowan Old Style', Georgia, serif;
+  --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--ground); }
+body {
+  margin: 0; min-height: 100vh; color: var(--ink); font: 400 16px/1.55 var(--body);
+  background:
+    radial-gradient(ellipse 90% 420px at 50% 0%, rgba(216, 178, 90, 0.10), transparent 70%),
+    repeating-linear-gradient(45deg, rgba(243, 239, 228, 0.022) 0 1px, transparent 1px 26px),
+    repeating-linear-gradient(-45deg, rgba(243, 239, 228, 0.022) 0 1px, transparent 1px 26px),
+    var(--ground);
+}
+.wrap { max-width: 560px; margin: 0 auto; padding: 36px 20px 48px; display: flex; flex-direction: column; gap: 20px; }
+.hero { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.hero img { width: 112px; height: 112px; border-radius: 24px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35); }
+.eyebrow { margin: 6px 0 0; color: var(--gold); font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-indent: 0.2em; text-transform: uppercase; }
+h1 { margin: 0; font: 700 clamp(30px, 9vw, 40px)/1.1 var(--display); text-wrap: balance; }
+.tagline { margin: 0; max-width: 30em; color: var(--ink-dim); text-wrap: balance; }
+.card {
+  background: var(--panel); border: 1px solid rgba(216, 178, 90, 0.55); border-radius: 16px; padding: 22px 20px;
+  box-shadow: inset 0 0 0 4px var(--panel), inset 0 0 0 5px rgba(216, 178, 90, 0.26), 0 10px 26px rgba(0, 0, 0, 0.22);
+}
+h2 { margin: 0 0 14px; font: 700 21px/1.2 var(--display); color: var(--ink); }
+.get { display: flex; flex-direction: column; align-items: stretch; gap: 12px; text-align: center; }
+.btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; padding: 10px 18px; border-radius: 999px;
+  font: 600 17px/1.2 var(--body); text-decoration: none; text-align: center;
+}
+.main-btn {
+  background: var(--gilt); color: var(--gold-ink); font: 700 19px/1.2 var(--display);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 0 rgba(122, 90, 23, 0.35), 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+.main-btn svg { width: 22px; height: 22px; flex: none; }
+.alt-btn { border: 1.5px solid var(--gold); color: var(--gold); }
+.soon-btn { margin: 0; border: 1.5px dashed rgba(201, 214, 207, 0.5); color: var(--ink-dim); }
+.ver { margin: -4px 0 4px; color: var(--ink-dim); font-size: 14px; font-variant-numeric: tabular-nums; }
+.btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 0 16px; }
+figure { margin: 0; }
+figure img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid rgba(216, 178, 90, 0.45); }
+figcaption { margin-top: 8px; text-align: center; color: var(--gold); font: italic 500 16px/1.3 var(--display); }
+ul, ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; }
+li::marker { color: var(--gold); font-weight: 600; }
+.credit { margin: 0; text-align: center; color: var(--ink-dim); font-size: 13px; text-wrap: balance; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <img src="icon.png" width="112" height="112" alt="">
+    <p class="eyebrow">A colour mixing game</p>
+    <h1>Restoration Room</h1>
+    <p class="tagline">A painting hangs on the gallery wall with one of its colours circled. Drop pigments onto a canvas and stir them with your finger until your paint matches.</p>
+  </header>
+  <section class="card" aria-labelledby="get-title">
+    <h2 id="get-title">Get the game</h2>
+    <div class="get">
+      <a class="btn main-btn" href="restoration-room.apk?v=__VERSION__-__BUILD__" download="restoration-room.apk">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0-4.5-4.5M12 14l4.5-4.5M4.5 17v2.5h15V17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download for Android
+      </a>
+      <p class="ver">Version __VERSION__, __SIZE__ MB</p>
+      <p class="btn soon-btn">iPhone: Coming Soon</p>
+      <a class="btn alt-btn" href="/restoration/">Play in your browser</a>
+    </div>
+  </section>
+  <section class="card" aria-labelledby="look-title">
+    <h2 id="look-title">A look inside</h2>
+    <div class="shots">
+      <figure>
+        <img src="shot-gallery.webp" width="390" height="780" loading="lazy" alt="The opening screen: the title Restoration Room over three difficulty buttons, Easy 50%, Normal 75% and Hard 90%, a gold Begin a round button, the Scrapbook, and a volume slider for the piano music.">
+        <figcaption>Pick your difficulty</figcaption>
+      </figure>
+      <figure>
+        <img src="shot-mixing.webp" width="390" height="780" loading="lazy" alt="Mixing a colour for a Degas painting: a swirl of red, yellow and blue paint on a framed canvas, a sample swatch beside your own, and a wooden tray of ten pigments from White to Black.">
+        <figcaption>Mix it by hand</figcaption>
+      </figure>
+    </div>
+    <ul>
+      <li>Twelve famous paintings and 51 colours to match, from Vermeer to Van Gogh.</li>
+      <li>Eighteen pigments that blend the way real paint does.</li>
+      <li>Easy, Normal and Hard, and a scrapbook that keeps your best mix of every colour.</li>
+      <li>Quiet piano music while you work. Plays with no connection.</li>
+    </ul>
+  </section>
+  <section class="card" aria-labelledby="install-title">
+    <h2 id="install-title">Installing or updating</h2>
+    <ol>
+      <li>Tap Download for Android, then open the file when it finishes.</li>
+      <li>If your phone asks, allow your browser to install apps, then go back and tap Install.</li>
+      <li>To update later, come back here and do the same. Your scrapbook stays.</li>
+    </ol>
+  </section>
+  <p class="credit">Paintings are public-domain works photographed by The Metropolitan Museum of Art, New York, and shared through its Open Access programme. This game is not affiliated with the museum.</p>
+</div>
+</body>
+</html>

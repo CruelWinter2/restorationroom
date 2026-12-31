@@ -1,0 +1,42 @@
+# Builds an unsigned iPhone app (Restoration-Room-unsigned.ipa) on a Mac runner.
+# Signing happens afterwards on the owner's machine, so no certificates live in this repo.
+# It runs when the app's version changes (android/app/build.gradle holds the version for both apps),
+# or when started by hand from the Actions page.
+name: iOS build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/app/build.gradle', '.github/workflows/ios.yml']
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: bash scripts/www.sh
+      - run: npx cap sync ios
+      - name: Build the app (unsigned)
+        run: |
+          ver=$(sed -n 's/.*versionName "\(.*\)".*/\1/p' android/app/build.gradle)
+          build=$(sed -n 's/.*versionCode \([0-9]*\).*/\1/p' android/app/build.gradle)
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            MARKETING_VERSION="$ver" CURRENT_PROJECT_VERSION="$build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package the IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry Restoration-Room-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Restoration-Room-unsigned
+          path: Restoration-Room-unsigned.ipa
+          retention-days: 14

@@ -1,0 +1,10 @@
+{
+  "appId": "com.cruelwinter.restorationroom",
+  "appName": "Restoration Room",
+  "webDir": "www",
+  "backgroundColor": "#16332F",
+  "android": {
+    "allowMixedContent": false,
+    "adjustMarginsForEdgeToEdge": "force"
+  }
+}

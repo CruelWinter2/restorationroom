@@ -94,9 +94,13 @@
   let gatherJob = null;        // the running Gather animation, if any
 
   /* ---------- helpers ---------- */
+  // Leaving the gallery for any other screen adds one step to the browser's history, so the browser's or the
+  // phone's Back returns to the gallery instead of leaving the game.
+  let deep = false;
   function show(screen) {
     state.screen = screen;
     for (const id of ['home', 'play', 'summary', 'scrapbook', 'settings']) $(id).hidden = id !== screen;
+    if (screen !== 'home' && !deep) { deep = true; try { history.pushState({ away: 1 }, ''); } catch (e) { /* history unavailable */ } }
   }
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -895,7 +899,18 @@
     $('scrapbook').scrollTop = 0;
   }
 
-  function goHome() { setTools(false); token++; state.queue = []; renderHome(); show('home'); fitModes(); }
+  function leave() { setTools(false); token++; state.queue = []; renderHome(); show('home'); fitModes(); }
+  // The page's own ways back to the gallery take the history step back too, which is what brings the gallery up.
+  function goHome() { if (deep) history.back(); else leave(); }
+  // Back, from the browser or the phone, undoes one thing: it closes the How to play card, turns a scrapbook page
+  // back to the scrapbook, and from any other screen returns to the gallery.
+  let carded = false;
+  window.addEventListener('popstate', () => {
+    if (carded) { carded = false; $('howTo').close(); return; }
+    if (!deep) return;
+    if (state.screen === 'scrapbook' && !$('bookPainting').hidden) { showBook(); try { history.pushState({ away: 1 }, ''); } catch (e) { /* history unavailable */ } return; }
+    deep = false; leave();
+  });
 
   /* ---------- wiring ---------- */
   $('begin').addEventListener('click', () => beginSession(randomQueue(), false));
@@ -903,7 +918,12 @@
   $('toGallery').addEventListener('click', goHome);
   $('openBook').addEventListener('click', showBook);
   // How to play opens as a card over the menu. Escape, the button, or a tap outside the card closes it.
-  $('openHow').addEventListener('click', () => { const d = $('howTo'); if (d.showModal) d.showModal(); else d.setAttribute('open', ''); });
+  $('openHow').addEventListener('click', () => {
+    const d = $('howTo'); if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+    try { history.pushState({ card: 1 }, ''); carded = true; } catch (e) { /* history unavailable */ }
+  });
+  // Closed any other way, the card takes its history step with it.
+  $('howTo').addEventListener('close', () => { if (carded) { carded = false; history.back(); } });
   $('howClose').addEventListener('click', () => $('howTo').close());
 
   /* ---------- settings ---------- */
