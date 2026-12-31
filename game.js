@@ -309,7 +309,7 @@
     pal.style.setProperty('--name', '40px');
     Object.keys(PIG).forEach(k => { plate.textContent = PIG[k].name; if (plate.scrollWidth > most) { most = plate.scrollWidth; longest = PIG[k].name; } });
     plate.textContent = longest;
-    let size = Math.min(NAME_MAX, Math.max(9.5, window.innerHeight * 0.011));
+    let size = Math.min(NAME_MAX, Math.max(9.5, $('app').clientHeight * 0.011));
     for (; size > NAME_MIN; size -= 0.25) {
       pal.style.setProperty('--name', size + 'px');
       if (plate.scrollWidth <= plate.clientWidth) break;
@@ -659,7 +659,7 @@
     const strip = $('strip'), w = strip.offsetWidth, h = strip.offsetHeight;
     // Anywhere on the screen is fine, canvas or not; it only has to stay reachable.
     strip.style.left = Math.min(window.innerWidth - w * 0.4, Math.max(-w * 0.6, e.clientX - stripDrag.dx)) + 'px';
-    strip.style.top = Math.min(window.innerHeight - h * 0.4, Math.max(-h * 0.6, e.clientY - stripDrag.dy)) + 'px';
+    strip.style.top = Math.min($('app').clientHeight - h * 0.4, Math.max(-h * 0.6, e.clientY - stripDrag.dy)) + 'px';
   }
   function stripUp(e) { if (stripDrag && stripDrag.id === e.pointerId) { stripDrag = null; $('strip').style.transition = ''; } }
 

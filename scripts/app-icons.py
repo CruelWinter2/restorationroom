@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Fills every icon and launch-picture slot of the Android and iPhone projects from the two masters in art/:
-icon.png (the whole square icon) and icon-foreground.png (the frame alone on a clear ground, for Android's
-shaped icons). Run it after changing either master. Needs Pillow."""
+"""Fills every icon and launch-picture slot of the Android and iPhone projects, and the website's icons,
+from the two masters in art/: icon.png (the whole square icon) and icon-foreground.png (the frame alone
+on a clear ground, for Android's shaped icons). Run it after changing either master. Needs Pillow."""
 import os
 from PIL import Image, ImageDraw
 
@@ -52,4 +52,7 @@ for name in sorted(os.listdir(os.path.join(assets, 'Splash.imageset'))):
         launch(2732, 2732).save(os.path.join(assets, 'Splash.imageset', name), optimize=True)
 # the download page's own copy of the icon
 icon.resize((256, 256), Image.LANCZOS).save(os.path.join(ROOT, 'server/restoration-app/icon.png'), optimize=True)
+# the website's icons, for a browser tab and for a phone's home screen
+for name, size in (('icon-192.png', 192), ('icon-512.png', 512), ('apple-touch-icon.png', 180)):
+    icon.resize((size, size), Image.LANCZOS).save(os.path.join(ROOT, 'img', name), optimize=True)
 print('icons and launch pictures written')

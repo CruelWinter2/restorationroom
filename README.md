@@ -6,6 +6,8 @@ Open `index.html` to play. The game is plain HTML, CSS and JavaScript with no bu
 
 It is played at https://cruelwinter.org/restoration/ . `bash scripts/deploy.sh` publishes the files in this folder there.
 
+On a phone the page can be added to the home screen, where it opens full screen like an app. An iPhone reads how to show it only when the icon is added, so after a change to those tags in `index.html` or to `manifest.webmanifest` the icon has to be removed and added again.
+
 ## Phone apps
 
 The same files are packed into an Android app and an iPhone app with Capacitor. Nothing in the game depends on it: the apps show `index.html` full screen, with the fonts, pictures and music inside, so they play with no connection.
@@ -15,7 +17,7 @@ The same files are packed into an Android app and an iPhone app with Capacitor. 
 - `bash scripts/build-android.sh` builds `release/restoration-room.apk` (needs a JDK 21 and the Android SDK).
 - Pushing a version change starts the "iOS build" workflow on GitHub, which builds the unsigned iPhone app on a Mac runner. `bash scripts/fetch-ipa.sh` waits for it and saves `release/Restoration-Room.ipa`.
 - `bash scripts/deploy-app.sh` publishes the download page, the APK and the iPhone build to https://cruelwinter.org/restoration-app/ .
-- The app icon comes from `art/icon.png` and `art/icon-foreground.png`. After changing either, run `python3 scripts/app-icons.py` (needs Pillow).
+- The app icon and the website's icons come from `art/icon.png` and `art/icon-foreground.png`. After changing either, run `python3 scripts/app-icons.py` (needs Pillow).
 
 The apps hold their own copy of the game, so a change to the game reaches them only through a new build. Progress is kept on the device, separately in the browser and in each app.
 
