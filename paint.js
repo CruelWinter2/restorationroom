@@ -27,6 +27,8 @@ function createPaint(W, H, keys) {
                             // more so the thinner it is, so paint dragged out of a pool is left behind as a smear
                             // instead of riding along to wherever the finger stops
   const SWAP = 0.14;        // how quickly the finger's paint and the paint under it trade colour
+  const GROOVE = 4.2;       // width of one of the finger's grooves, in cells. Narrower than about 4 and a slanted
+                            // stroke's grooves break into steps, because the grid cannot hold them
 
   const a = new Float32Array(size * N);     // a[(y * W + x) * N + i] = amount of pigment i in that cell
   const mob = new Float32Array(size * N);   // scratch: the part of each cell that is free to slide
@@ -39,6 +41,7 @@ function createPaint(W, H, keys) {
   const str = keys.map(k => L.PIG[k].s);
   const ks = keys.map(k => L.hexToRgb(L.PIG[k].hex).map(r => { r = Math.max(0.02, r); return (1 - r) * (1 - r) / (2 * r); }));
   const rgb = [0, 0, 0];
+  const near = new Float32Array(N);         // scratch: the paint in a cell and the eight around it
   const act = [];                           // the pigments in play; every loop over a cell visits only these
   const sumIn = new Float64Array(N), sumOut = new Float64Array(N), keep = new Float64Array(N), change = new Float64Array(N);   // scratch
   const noiseTable = new Float32Array(256);
@@ -171,8 +174,14 @@ function createPaint(W, H, keys) {
       const g0 = f * ((0.62 + 0.6 * noise(across / 5 + seed)) * (1 - 0.45 * soft) + 0.92 * 0.45 * soft);   // lanes stay, a little gentler, in a smooth stroke
       // How far the paint really follows depends on how much of it is coming: look back along the stroke to the paint
       // about to arrive here. Deep paint rides along; a thin layer is held by the canvas and drops behind.
-      const ux0 = Math.min(rx1, Math.max(rx0, Math.round(x - mx * g0))), uy0 = Math.min(ry1, Math.max(ry0, Math.round(y - my * g0)));
-      const g = g0 * smooth(0.04, DEEP, thick[uy0 * W + ux0]);
+      // The depth there is read between cells, so paint in neighbouring cells follows by nearly the same amount and
+      // a slanted stroke leaves no rungs across its lanes.
+      const px = Math.min(rx1, Math.max(rx0, x - mx * g0)), py = Math.min(ry1, Math.max(ry0, y - my * g0));
+      const qx = Math.min(rx1 - 1, Math.floor(px)), qy = Math.min(ry1 - 1, Math.floor(py)), tx = px - qx, ty = py - qy, qc = qy * W + qx;
+      const ahead = rx1 > rx0 && ry1 > ry0
+        ? (thick[qc] * (1 - tx) + thick[qc + 1] * tx) * (1 - ty) + (thick[qc + W] * (1 - tx) + thick[qc + W + 1] * tx) * ty
+        : thick[Math.round(py) * W + Math.round(px)];
+      const g = g0 * smooth(0.04, DEEP, ahead);
       const sx = x - mx * g, sy = y - my * g, ix = Math.floor(sx), iy = Math.floor(sy), fx = sx - ix, fy = sy - iy;
       const o = c * N, inX = ix >= 0 && ix < W, inX1 = ix + 1 >= 0 && ix + 1 < W;
       for (let q = 0, i = act[0]; q < act.length; i = act[++q]) {
@@ -187,7 +196,7 @@ function createPaint(W, H, keys) {
         }
         inc[o + i] = v; sumIn[i] += v; sumOut[i] += mob[o + i];
       }
-      tex[c] += ((noise(across / 3.1 + seed * 7.3) - 0.5) * (1 - soft) - tex[c]) * f * 0.7 * pace;   // grooves along the stroke
+      tex[c] += ((noise(across / GROOVE + seed * 7.3) - 0.5) * (1 - soft) - tex[c]) * f * 0.7 * pace;   // grooves along the stroke
     }
     // What arrives is scaled to equal what left, pigment by pigment, so the amounts on the canvas never drift.
     for (let i = 0; i < N; i++) keep[i] = sumIn[i] > 1e-9 ? Math.min(2.5, sumOut[i] / sumIn[i]) : 0;
@@ -356,34 +365,46 @@ function createPaint(W, H, keys) {
     }
     // Wet paint has no cliffs: the body of the paint is rounded off before it is lit (two passes of a small blur),
     // so where one drop meets another the join is a soft shoulder, not a wall that breaks into steps. The finger's
-    // fine grooves are added after, unblurred.
+    // fine grooves are added after, rounded off once so a groove running at a slant stays a line.
     for (let y = my0; y <= my1; y++) for (let x = mx0; x <= mx1; x++) {
       const c = y * W + x;
       const l = x > rx0 ? c - 1 : c, r = x < rx1 ? c + 1 : c, u = y > ry0 ? -W : 0, d = y < ry1 ? W : 0;
       mid[c] = (4 * raw[c] + 2 * (raw[l] + raw[r] + raw[c + u] + raw[c + d]) + raw[l + u] + raw[r + u] + raw[l + d] + raw[r + d]) / 16;
     }
     for (let y = ey0; y <= ey1; y++) for (let x = ex0; x <= ex1; x++) {
-      const c = y * W + x, h = thick[c], t = tex[c];
+      const c = y * W + x, h = thick[c];
       const l = x > mx0 ? c - 1 : c, r = x < mx1 ? c + 1 : c, u = y > my0 ? -W : 0, d = y < my1 ? W : 0;
       const soft = (4 * mid[c] + 2 * (mid[l] + mid[r] + mid[c + u] + mid[c + d]) + mid[l + u] + mid[r + u] + mid[l + d] + mid[r + d]) / 16;
+      const t = (4 * tex[c] + 2 * (tex[l] + tex[r] + tex[c + u] + tex[c + d]) + tex[l + u] + tex[r + u] + tex[l + d] + tex[r + d]) / 16;
+      raw[c] = t;   // kept for the lighting below
       // Thin paint breaks up along the grooves and on the weave of the canvas, the way a nearly dry finger drags:
       // the last of a stroke goes patchy instead of fading like mist.
       const dry = 0.022 * (grainAt(x, y) + grainAt(x + 1, y) + grainAt(x, y + 1) + grainAt(x + 1, y + 1));   // soft-edged patches, not single specks
       alp[c] = smooth(0.02 + dry, 0.075 + dry, h * (1 + 1.1 * t));
-      hgt[c] = soft + 0.075 * t * Math.min(1, h * 6);
+      hgt[c] = soft + 0.13 * t * Math.min(1, h * 6);
     }
     const lx = -0.46, ly = -0.6, lz = 0.655;  // light from the top left
     const hx = -0.253, hy = -0.33, hz = 0.91; // halfway between the light and the viewer
     const D = W + 1;                           // one cell toward the light
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const c = y * W + x, p = c * 4, al = alp[c], here = hgt[c];
+      const c = y * W + x, p = c * 4, here = hgt[c];
+      // The paint's outline is rounded off across neighbouring cells, so an edge running at a slant is a clean line
+      // and not a staircase. A cell just outside the paint takes its colour from the paint beside it.
+      const eL = x > ex0 ? c - 1 : c, eR = x < ex1 ? c + 1 : c, eU = y > ey0 ? -W : 0, eD = y < ey1 ? W : 0;
+      const al = (4 * alp[c] + 2 * (alp[eL] + alp[eR] + alp[c + eU] + alp[c + eD]) + alp[eL + eU] + alp[eR + eU] + alp[eL + eD] + alp[eR + eD]) / 16;
       // Paint sits on the canvas, it does not float over it: the only shadow is a short soft one hugging the side
       // away from the light, deeper beside tall paint and gone beside thin. It falls on canvas and on lower paint alike.
       let shade = 0;
       if (x >= 3 && y >= 3) shade = 1.25 * Math.max(0, hgt[c - D] - here) + 0.7 * Math.max(0, hgt[c - 2 * D] - here) + 0.35 * Math.max(0, hgt[c - 3 * D] - here);
       else if (x >= 1 && y >= 1) shade = 1.25 * Math.max(0, hgt[c - D] - here);
       shade = Math.min(0.5, shade);
-      if (al <= 0.003 || !colourAt(a, c * N)) { out[p] = 34; out[p + 1] = 24; out[p + 2] = 12; out[p + 3] = shade * 255; continue; }
+      let painted = al > 0.003 && colourAt(a, c * N);
+      if (!painted && al > 0.003) {
+        near.fill(0);
+        for (let q = 0, i = act[0]; q < act.length; i = act[++q]) near[i] = a[eL * N + i] + a[eR * N + i] + a[(c + eU) * N + i] + a[(c + eD) * N + i] + a[(eL + eU) * N + i] + a[(eR + eU) * N + i] + a[(eL + eD) * N + i] + a[(eR + eD) * N + i];
+        painted = colourAt(near, 0);
+      }
+      if (!painted) { out[p] = 34; out[p + 1] = 24; out[p + 2] = 12; out[p + 3] = shade * 255; continue; }
       const gx = hgt[x < W - 1 ? c + 1 : c] - hgt[x > 0 ? c - 1 : c], gy = hgt[y < H - 1 ? c + W : c] - hgt[y > 0 ? c - W : c];
       let nx = -gx * 8, ny = -gy * 8, nz = 1; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
       // Hollows sit a shade darker and crests a shade lighter, and thick paint is deeper in colour than thin, the
@@ -395,7 +416,7 @@ function createPaint(W, H, keys) {
       // Slopes facing away from the light fall into shade, but never into black: the room's own light fills them in.
       let lit = (nx * lx + ny * ly + nz * lz - lz) * 1.25;
       if (lit < 0) lit = -0.46 * (1 - Math.exp(lit / 0.46));
-      const tone = (1 + lit) * (1 + 0.07 * tex[c]) * (1 + fold) * body * grain * (1 - 0.55 * shade);
+      const tone = (1 + lit) * (1 + 0.07 * raw[c]) * (1 + fold) * body * grain * (1 - 0.55 * shade);
       // Wet paint shines. The shine comes off the real surface, so it follows each pool's own lumps: a bright
       // streak where a shoulder faces the light and a wider soft sheen around it. Thin paint is too flat to shine.
       const spec = Math.max(0, nx * hx + ny * hy + nz * hz), wet = smooth(0.03, 0.2, here) * (1 - shade);
