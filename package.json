@@ -1,7 +1,7 @@
 {
   "name": "restoration-room",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Phone app packaging for Restoration Room. The game itself needs none of this: open index.html.",
   "scripts": {
     "www": "bash scripts/www.sh"
