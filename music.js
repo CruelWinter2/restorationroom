@@ -75,7 +75,8 @@
     on = !on;
     try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) { /* storage unavailable */ }
     if (on) play(); else ramp(0, () => audio.pause());
-    label();
+    // the volume row comes and goes without the rows under it jumping
+    if (window.smoothly) window.smoothly(label); else label();
   }
   document.querySelectorAll('.music').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); toggle(); }));
   document.querySelectorAll('.music-vol').forEach(r => r.addEventListener('input', () => {

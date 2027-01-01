@@ -86,6 +86,7 @@
 
   // The wet paint for the current round. None of this is saved.
   let sim = null, ctx = null, image = null, geo = null;
+  let view;                    // the sharp drawing of the paint (createPaintView), or null where the browser has none
   let undoStack = [], splashes = [], busy = 0, dirty = null, frameDue = false, finger = null;
   let palette = [];            // the ten pigments on offer this round: the painting's five and a look-alike for each
   let peeking = false;         // true while the player has the painting back on screen during mixing
@@ -102,6 +103,26 @@
     for (const id of ['home', 'play', 'summary', 'scrapbook', 'settings']) $(id).hidden = id !== screen;
     if (screen !== 'home' && !deep) { deep = true; try { history.pushState({ away: 1 }, ''); } catch (e) { /* history unavailable */ } }
   }
+  // Nothing jumps. A change of screen or layout cross-fades, and the pieces that stay on screen through it (the
+  // frame, the title, the swatches, the buttons) glide to their new places, where the browser can do that.
+  // The page goes on answering taps meanwhile.
+  let changing = false;
+  function smoothly(change) {
+    if (changing || noMotion() || !document.startViewTransition) { change(); return; }
+    const t = document.startViewTransition(() => {
+      changing = true;
+      // a slip in here is thrown where the browser reports it like any other
+      try { change(); } catch (e) { setTimeout(() => { throw e; }); } finally { changing = false; }
+    });
+    [t.ready, t.finished].forEach(p => { if (p) p.catch(() => { /* cut short by the next change */ }); });
+  }
+  // Words that change in place fade in.
+  function say(node, text) {
+    if (node.textContent === text) return;
+    node.textContent = text;
+    if (!changing && !noMotion() && node.animate) node.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+  }
+  window.smoothly = smoothly;   // the music switch uses it too
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -187,7 +208,7 @@
       const b = el('button', 'mode');
       b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', x.id === m.id ? 'true' : 'false'); b.dataset.mode = x.id;
       b.append(el('b', null, x.name), el('span', null, x.pass + '%'));
-      b.addEventListener('click', () => setMode(x.id));
+      b.addEventListener('click', () => smoothly(() => setMode(x.id)));
       modes.appendChild(b);
     });
     grid.textContent = '';
@@ -215,7 +236,7 @@
       });
       card.append(frame, el('span', 'card-title', p.title), el('span', 'card-artist', p.artist + ', ' + p.date), pips);
       card.setAttribute('aria-label', p.title + ' by ' + p.artist + '. ' + done + ' of ' + p.spots.length + ' colours passed in ' + m.name + ' mode.');
-      card.addEventListener('click', () => beginSession(p.spots.map((s, si) => ({ p: pi, s: si })), true));
+      card.addEventListener('click', () => smoothly(() => beginSession(p.spots.map((s, si) => ({ p: pi, s: si })), true)));
       grid.appendChild(card);
     });
     $('modeHelp').textContent = 'Score ' + m.pass + '% or more on a colour to move on.' + (artistOpen() && m.id !== 'artist' ? ' Artist mode is unlocked.' : '');
@@ -296,6 +317,7 @@
     land.style.width = ring + 'px'; land.style.height = ring + 'px';
     // The hint inside the circle shrinks with it, so it never spills over the rim.
     land.style.fontSize = Math.max(8, Math.min(13, ring / 11)) + 'px'; land.style.padding = Math.round(ring * 0.1) + 'px';
+    if (view && sim && view.fit()) { soilAll(); drawPaint(); }   // the paint is redrawn at the canvas's new size, at once
     fitNames();
   }
   // One type size for every nameplate, the same on every painting's tray: the largest at which the longest of all
@@ -457,9 +479,12 @@
     const gw = Math.round(Math.sqrt(cells * ar)), gh = Math.round(gw / ar), base = Math.min(gw, gh);
     geo = { gw, gh, splat: base * 0.15, land: base * 0.17, finger: base * 0.12 };
     sim = createPaint(gw, gh, palette);
-    cv.width = gw; cv.height = gh;
-    ctx = cv.getContext('2d');
-    image = ctx.createImageData(gw, gh);
+    if (view === undefined) {
+      view = createPaintView(cv);
+      if (view) view.onrestore = () => { if (sim) { soilAll(); drawPaint(); } };
+    }
+    if (view) view.fit();
+    else { cv.width = gw; cv.height = gh; ctx = cv.getContext('2d'); image = ctx.createImageData(gw, gh); }
     undoStack = []; splashes = []; busy = 0; finger = null; gatherJob = null;
     for (const k of drops) { if (palette.indexOf(k) < 0) continue; undoStack.push(sim.save()); pour(k, landingPoint(), true); }   // restored drops land at once
     soilAll(); kick();
@@ -513,8 +538,7 @@
     const big = droplets.reduce((n, d) => n + d.r * d.r, 0);
     const job = {
       i, at, R, shape, hit, droplets, frames, shares: shares.map(v => v / all), start: rnd(0.4, 0.75), pool: volume * 0.9, spray: volume * 0.1 / big,
-      // The space cleared for the drop always sits inside the drop's own full-thickness outline, so no gap is left around it.
-      hole: R * shape.rim * rnd(0.8, 0.95) * (1 - shape.a2 - shape.a3), shoves: Math.min(frames, 1 + Math.floor(Math.random() * 3)), frame: 0, counted: !atOnce,
+      frame: 0, counted: !atOnce,
     };
     if (atOnce) { while (!splashStep(job)); } else { splashes.push(job); kick(); }
   }
@@ -523,10 +547,6 @@
     const t = (job.frame + 1) / job.frames, ease = 1 - (1 - t) * (1 - t);
     // The pool starts small at the point of impact and spreads toward its final place, so the ripples sit off-centre.
     const cx = job.at.x + job.hit.x * (1 - ease), cy = job.at.y + job.hit.y * (1 - ease);
-    // The drop first pushes aside the paint it lands on, so it arrives as its own colour.
-    // All of the shoving happens before the first of the drop's own paint lands: a later shove would stamp a ring
-    // into the drop itself, the same ring on every splash.
-    if (job.frame === 0) for (let n = 0; n < job.shoves; n++) sim.open(job.at.x, job.at.y, job.hole / Math.sqrt(job.shoves), job.shape);
     // Early frames land soft, with no hard rim, so the growing pool leaves no rings of terraces behind it. Only the
     // last frames, at full size, draw the crisp edge.
     const shape = t >= 1 ? job.shape : Object.assign({}, job.shape, { rim: job.shape.rim * Math.pow(t, 3), amp: t * t });   // and round, so its soft slopes carry no creases
@@ -554,14 +574,18 @@
         return !over;
       });
     }
-    if (dirty) {
-      const x0 = Math.max(0, Math.floor(dirty.x0)), y0 = Math.max(0, Math.floor(dirty.y0));
-      const x1 = Math.min(geo.gw - 1, Math.ceil(dirty.x1)), y1 = Math.min(geo.gh - 1, Math.ceil(dirty.y1));
-      dirty = null;
-      if (x1 >= x0 && y1 >= y0) { sim.render(image.data, x0, y0, x1, y1); ctx.putImageData(image, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1); }
-      showYours();
-    }
+    drawPaint();
     if (splashes.length || gatherJob) kick();
+  }
+  // Draw whatever part of the paint has changed since the last draw.
+  function drawPaint() {
+    if (!dirty || !sim) return;
+    const x0 = Math.max(0, Math.floor(dirty.x0)), y0 = Math.max(0, Math.floor(dirty.y0));
+    const x1 = Math.min(geo.gw - 1, Math.ceil(dirty.x1)), y1 = Math.min(geo.gh - 1, Math.ceil(dirty.y1));
+    dirty = null;
+    if (view) view.draw(sim, x0, y0, x1, y1);
+    else if (x1 >= x0 && y1 >= y0) { sim.render(image.data, x0, y0, x1, y1); ctx.putImageData(image, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1); }
+    showYours();
   }
   function fingerRadius() { return geo.finger * (fineFinger ? 0.5 : 1); }
   function gather() {
@@ -611,7 +635,7 @@
     if (peeking) $('canvas').dataset.peek = '1'; else delete $('canvas').dataset.peek;
     showPlaque();
     if (state.phase !== 'result') $('ring').classList.toggle('on', peeking);
-    $('peekLabel').textContent = peeking ? 'Hide Painting' : 'View Painting';
+    say($('peekLabel'), peeking ? 'Hide Painting' : 'View Painting');
     $('peek').setAttribute('aria-pressed', peeking ? 'true' : 'false');
   }
   // The toolbar under the painting works only while mixing.
@@ -620,9 +644,9 @@
     if (!on) { setPeek(false); setStrip(false); $('gatherBtn').disabled = true; }
   }
   function showStrokeTools() {
-    $('strokeLabel').textContent = (strokeMode === 'auto' ? 'Auto' : strokeMode === 'smooth' ? 'Smooth' : 'Ridgy') + ' Stroke';
+    say($('strokeLabel'), (strokeMode === 'auto' ? 'Auto' : strokeMode === 'smooth' ? 'Smooth' : 'Ridgy') + ' Stroke');
     $('strokeBtn').setAttribute('aria-label', 'Stroke texture: ' + (strokeMode === 'auto' ? 'automatic, by swipe speed' : strokeMode) + '. Tap to change.');
-    $('fingerLabel').textContent = (fineFinger ? 'Fine' : 'Broad') + ' Brush';
+    say($('fingerLabel'), (fineFinger ? 'Fine' : 'Broad') + ' Brush');
     $('fingerDot').setAttribute('r', fineFinger ? 4 : 8);
     $('fingerBtn').setAttribute('aria-label', 'Brush size: ' + (fineFinger ? 'fine' : 'broad') + '. Tap to change.');
   }
@@ -725,11 +749,11 @@
     $('done').disabled = !mixing || kinds < 2 || busy > 0;   // one pigment alone is not a mix
     $('gatherBtn').disabled = !mixing || !n || busy > 0;
     if (mixing) {
-      $('statusMain').textContent = 'Mix the sample';
-      $('statusSub').textContent = !n ? 'Tap a pigment to throw it on the canvas.'
+      say($('statusMain'), 'Mix the sample');
+      say($('statusSub'), !n ? 'Tap a pigment to throw it on the canvas.'
         : kinds < 2 ? 'Add a second pigment to make a mix.'
         : n >= MAX_DROPS ? 'That is all ' + MAX_DROPS + ' drops. Stir, undo, or press Done.'
-        : n + ' of ' + MAX_DROPS + ' drops. ' + (strokeMode === 'auto' ? 'Stir to blend; swipe fast for ridges.' : 'Stir with your finger.');
+        : n + ' of ' + MAX_DROPS + ' drops. ' + (strokeMode === 'auto' ? 'Stir to blend; swipe fast for ridges.' : 'Stir with your finger.'));
     }
   }
 
@@ -780,6 +804,7 @@
     const last = state.idx === state.queue.length - 1;
     $('next').textContent = !lastPassed ? 'Try again' : last ? 'See the results' : (state.single ? 'Next colour' : 'Next painting');
     countUp($('statusMain'), pct);
+    fitFrame();
     $('next').focus({ preventScroll: true });
   }
   function countUp(node, pct) {
@@ -793,6 +818,7 @@
     })(t0);
   }
   function next() {
+    if (state.phase !== 'result') return;
     if (!lastPassed) { startRound({ skipLook: true, drops: [], retry: true }); return; }   // same colour, clean canvas
     state.idx++;
     if (state.idx >= state.queue.length) showSummary(); else startRound();
@@ -842,7 +868,7 @@
       });
       card.append(frame, el('span', 'card-title', p.title), el('span', 'card-artist', done + ' of ' + p.spots.length + ' colours'), pips);
       card.setAttribute('aria-label', p.title + '. ' + done + ' of ' + p.spots.length + ' colours in your scrapbook.');
-      card.addEventListener('click', () => showBookPainting(pi));
+      card.addEventListener('click', () => smoothly(() => showBookPainting(pi)));
       shelf.appendChild(card);
     });
     $('bookCount').textContent = kept + ' of ' + total + ' colours';
@@ -901,30 +927,32 @@
 
   function leave() { setTools(false); token++; state.queue = []; renderHome(); show('home'); fitModes(); }
   // The page's own ways back to the gallery take the history step back too, which is what brings the gallery up.
-  function goHome() { if (deep) history.back(); else leave(); }
+  function goHome() { if (deep) history.back(); else smoothly(leave); }
   // Back, from the browser or the phone, undoes one thing: it closes the How to play card, turns a scrapbook page
   // back to the scrapbook, and from any other screen returns to the gallery.
   let carded = false;
   window.addEventListener('popstate', () => {
-    if (carded) { carded = false; $('howTo').close(); return; }
+    if (carded) { carded = false; closeCard(); return; }
     if (!deep) return;
-    if (state.screen === 'scrapbook' && !$('bookPainting').hidden) { showBook(); try { history.pushState({ away: 1 }, ''); } catch (e) { /* history unavailable */ } return; }
-    deep = false; leave();
+    if (state.screen === 'scrapbook' && !$('bookPainting').hidden) { smoothly(showBook); try { history.pushState({ away: 1 }, ''); } catch (e) { /* history unavailable */ } return; }
+    deep = false; smoothly(leave);
   });
 
   /* ---------- wiring ---------- */
-  $('begin').addEventListener('click', () => beginSession(randomQueue(), false));
-  $('again').addEventListener('click', () => beginSession(randomQueue(), false));
+  $('begin').addEventListener('click', () => smoothly(() => beginSession(randomQueue(), false)));
+  $('again').addEventListener('click', () => smoothly(() => beginSession(randomQueue(), false)));
   $('toGallery').addEventListener('click', goHome);
-  $('openBook').addEventListener('click', showBook);
+  $('openBook').addEventListener('click', () => smoothly(showBook));
   // How to play opens as a card over the menu. Escape, the button, or a tap outside the card closes it.
   $('openHow').addEventListener('click', () => {
-    const d = $('howTo'); if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+    smoothly(() => { const d = $('howTo'); if (d.showModal) d.showModal(); else d.setAttribute('open', ''); });
     try { history.pushState({ card: 1 }, ''); carded = true; } catch (e) { /* history unavailable */ }
   });
+  function closeCard() { smoothly(() => $('howTo').close()); }
+  $('howTo').addEventListener('cancel', e => { e.preventDefault(); closeCard(); });   // Escape fades it out like the button does
   // Closed any other way, the card takes its history step with it.
   $('howTo').addEventListener('close', () => { if (carded) { carded = false; history.back(); } });
-  $('howClose').addEventListener('click', () => $('howTo').close());
+  $('howClose').addEventListener('click', closeCard);
 
   /* ---------- settings ---------- */
   function showSettings() {
@@ -936,7 +964,7 @@
     show('settings');
     $('settings').scrollTop = 0;
   }
-  $('openSettings').addEventListener('click', showSettings);
+  $('openSettings').addEventListener('click', () => smoothly(showSettings));
   $('setBack').addEventListener('click', goHome);
   $('calmSwitch').addEventListener('click', () => {
     calm = !calm;
@@ -945,16 +973,16 @@
     $('calmSwitch').setAttribute('aria-pressed', String(calm));
   });
   // Erasing progress takes two taps: ask, then confirm.
-  $('resetAsk').addEventListener('click', () => { $('resetSure').hidden = false; $('resetAsk').hidden = true; });
-  $('resetNo').addEventListener('click', () => { $('resetSure').hidden = true; $('resetAsk').hidden = false; });
+  $('resetAsk').addEventListener('click', () => smoothly(() => { $('resetSure').hidden = false; $('resetAsk').hidden = true; }));
+  $('resetNo').addEventListener('click', () => smoothly(() => { $('resetSure').hidden = true; $('resetAsk').hidden = false; }));
   $('resetYes').addEventListener('click', () => {
     Object.keys(best).forEach(k => delete best[k]);
     Object.keys(book).forEach(k => delete book[k]);
     try { localStorage.setItem(BEST_KEY, '{}'); localStorage.setItem(BOOK_KEY, '{}'); } catch (e) { /* storage unavailable */ }
-    showSettings();
+    smoothly(showSettings);
   });
-  $('howTo').addEventListener('click', e => { if (e.target === $('howTo')) $('howTo').close(); });
-  $('bookBack').addEventListener('click', () => { if ($('bookPainting').hidden) goHome(); else showBook(); });
+  $('howTo').addEventListener('click', e => { if (e.target === $('howTo')) closeCard(); });
+  $('bookBack').addEventListener('click', () => { if ($('bookPainting').hidden) goHome(); else smoothly(showBook); });
   $('summaryGallery').addEventListener('click', goHome);
   $('peek').addEventListener('click', () => { if (state.phase === 'mix') setPeek(!peeking); });
   $('gatherBtn').addEventListener('click', gather);
@@ -968,21 +996,25 @@
   $('strip').addEventListener('pointercancel', stripUp);
   $('skip').addEventListener('click', () => { if (state.phase !== 'mix' && state.phase !== 'result') enterMix(); });
   $('undo').addEventListener('click', () => {
-    if (state.phase !== 'mix' || busy || !state.drops.length) return;
-    state.drops.pop(); sim.restore(undoStack.pop());      // back to the canvas as it was before that drop landed
-    soilAll(); kick(); renderMix();
+    smoothly(() => {
+      if (state.phase !== 'mix' || busy || !state.drops.length) return;
+      state.drops.pop(); sim.restore(undoStack.pop());      // back to the canvas as it was before that drop landed
+      soilAll(); drawPaint(); renderMix();
+    });
   });
   $('wipe').addEventListener('click', () => {
-    if (state.phase !== 'mix' || busy) return;
-    state.drops = []; undoStack = []; sim.clear();
-    soilAll(); kick(); renderMix();
+    smoothly(() => {
+      if (state.phase !== 'mix' || busy) return;
+      state.drops = []; undoStack = []; sim.clear();
+      soilAll(); drawPaint(); renderMix();
+    });
   });
   $('paint').addEventListener('pointerdown', stirStart);
   $('paint').addEventListener('pointermove', stirMove);
   $('paint').addEventListener('pointerup', stirEnd);
   $('paint').addEventListener('pointercancel', stirEnd);
-  $('done').addEventListener('click', finish);
-  $('next').addEventListener('click', next);
+  $('done').addEventListener('click', () => smoothly(finish));
+  $('next').addEventListener('click', () => smoothly(next));
   document.addEventListener('keydown', e => {
     if (state.screen !== 'play' || state.phase !== 'mix' || e.metaKey || e.ctrlKey || e.altKey) return;
     const i = '1234567890'.indexOf(e.key), keys = palette;
@@ -990,6 +1022,10 @@
   });
   if (window.ResizeObserver) new ResizeObserver(() => { fitFrame(); fadeResult(); }).observe($('stage')); else window.addEventListener('resize', () => { fitFrame(); fadeResult(); });
   window.addEventListener('resize', fitModes);
+  // A phone may drop the canvas's picture while the game is out of sight, so it is drawn again on the way back.
+  const redraw = () => { if (!document.hidden && sim && state.screen === 'play') { soilAll(); drawPaint(); } };
+  document.addEventListener('visibilitychange', redraw);
+  window.addEventListener('pageshow', redraw);
   $('resultScroll').addEventListener('scroll', fadeResult, { passive: true });
 
   // A greeting under the title: a plain welcome on the first visit, welcome back after that.
@@ -1010,6 +1046,7 @@
     setTimeout(() => { l.hidden = true; }, 500);
     $('homeTitle').focus({ preventScroll: true });
   }
+  document.documentElement.classList.toggle('plain', !document.startViewTransition);
   greet();
   renderHome();
   show('home');

@@ -312,7 +312,6 @@ img { max-width: 100%; display: block; }
 .strip {
   position: fixed; z-index: 4; width: 132px; height: 46px; border-radius: 8px; border: 3px solid var(--ink);
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4); touch-action: none; cursor: grab;
-  transition: left 420ms cubic-bezier(0.3, 0.9, 0.3, 1), top 420ms cubic-bezier(0.3, 0.9, 0.3, 1);
 }
 .strip[hidden] { display: none; }
 .strip:active { cursor: grabbing; }
@@ -403,7 +402,6 @@ img { max-width: 100%; display: block; }
 .result { flex: 0 1 auto; min-height: 0; overflow: hidden; }
 .result-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
 .result-scroll > * { flex: none; }
-.result-scroll.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
 .result .btn { flex: none; }
 #play[data-phase="result"] .tools { display: none; }
 #play[data-phase="result"] .stage { flex: 1 1 0; min-height: 37%; }
@@ -558,13 +556,48 @@ img { max-width: 100%; display: block; }
 .set-credit { font-size: 13px; color: var(--ink-dim); }
 .set-credit b { color: var(--ink); font-weight: 600; }
 .set-credit a { color: var(--gold); }
+
+/* ---------- Changes ---------- */
+/* Nothing jumps. A change of screen or layout cross-fades, and these pieces, which stay on screen through it, glide
+   to their new places (smoothly in game.js). */
+.topbar { view-transition-name: topbar; }
+.plaque { view-transition-name: plaque; }
+.frame { view-transition-name: frame; }
+.tools { view-transition-name: tools; }
+.round-meta { view-transition-name: tally; }
+.bench { view-transition-name: bench; }
+.mixing { view-transition-name: tray; }
+.result { view-transition-name: verdict; }
+::view-transition-group(*) { animation-duration: 340ms; animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+::view-transition-old(*), ::view-transition-new(*) { animation-duration: 300ms; }
+::view-transition { pointer-events: none; }   /* taps reach the page underneath meanwhile */
+/* Where the browser cannot cross-fade a change, what arrives fades in. */
+@keyframes arrive { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .plain:not(.calm) :is(.screen, .result, #bookIndex, #bookPainting, .set-confirm):not([hidden]), .plain:not(.calm) .invite[open] { animation: arrive 260ms ease; }
+}
+/* Small things shown or put away on their own fade in and out. */
+.strip, .dab-count, #landingHint, #skip, .vol, .vol-row { transition: opacity 220ms ease, visibility 220ms, display 220ms allow-discrete; }
+.strip { transition: left 420ms cubic-bezier(0.3, 0.9, 0.3, 1), top 420ms cubic-bezier(0.3, 0.9, 0.3, 1), opacity 220ms ease, display 220ms allow-discrete; }
+.strip[hidden], .dab-count[hidden], #landingHint[hidden], #skip[hidden], .vol[hidden], .vol-row[hidden] { opacity: 0; }
+@starting-style { .strip:not([hidden]), .dab-count:not([hidden]), #landingHint:not([hidden]), #skip:not([hidden]), .vol:not([hidden]), .vol-row:not([hidden]) { opacity: 0; } }
+/* Buttons change state (pressed, ready, switched off) over a moment. */
+.btn, .tool, .dab, .mode, .music, .link, .quiet, .pip-btn { transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, opacity 180ms ease, box-shadow 180ms ease; }
+#fingerDot { transition: r 180ms ease; }
+/* The fade at the foot of the feedback comes and goes over a moment too. */
+@property --foot { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.result-scroll { --foot: 0px; transition: --foot 220ms ease; -webkit-mask-image: linear-gradient(#000 calc(100% - var(--foot)), transparent); mask-image: linear-gradient(#000 calc(100% - var(--foot)), transparent); }
+.result-scroll.more { --foot: 28px; }
+
 /* Calm motion, chosen in Settings: the same as the device asking for reduced motion. */
 .calm .launch, .calm .launch * { animation: none !important; transition: none; }
 .calm .launch-swirl { display: none; }
 .calm .meter i, .calm .switch, .calm .switch i { transition: none; }
 .calm .zoomer, .calm .ring, .calm .mixpad, .calm .swatch, .calm .fly, .calm .card-frame, .calm .dab-paint, .calm .strip, .calm .plaque h1, .calm .plaque p { transition: none; }
+.calm #fingerDot, .calm .btn, .calm .tool, .calm .dab, .calm .mode, .calm .music, .calm .link, .calm .quiet, .calm .pip-btn, .calm .dab-count, .calm #landingHint, .calm #skip, .calm .vol, .calm .vol-row, .calm .result-scroll { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .zoomer, .ring, .mixpad, .swatch, .fly, .card-frame, .dab-paint, .strip, .plaque h1, .plaque p { transition: none; }
+  #fingerDot, .btn, .tool, .dab, .mode, .music, .link, .quiet, .pip-btn, .dab-count, #landingHint, #skip, .vol, .vol-row, .result-scroll { transition: none; }
 }
 </style>
 </head>
@@ -826,7 +859,7 @@ img { max-width: 100%; display: block; }
       <section class="set-card gilded" aria-labelledby="setMotion">
         <h2 id="setMotion" class="label">Motion</h2>
         <div class="set-row">
-          <div class="set-text"><b>Calm motion</b><span>Skip the zooming, flying and splashing animations.</span></div>
+          <div class="set-text"><b>Calm motion</b><span>Skip the zooming, flying, splashing and fading animations.</span></div>
           <button id="calmSwitch" class="switch" type="button" aria-pressed="false" aria-label="Calm motion"><i aria-hidden="true"></i></button>
         </div>
       </section>
